@@ -168,7 +168,8 @@ class AcmeCase(Case):
             # Without a profile Pebble picks one at random, and one of them lasts six days.
             "cert_get_put_certbot_extra_args": ["--no-verify-ssl", "--required-profile=default"],
             **provider,
-            "cert_get_put_dns_propagation_seconds": 1,
+            # The DNS servers of the tests answer with a new record at once.
+            "cert_get_put_dns_propagation_seconds": 0,
         }
 
     @classmethod
@@ -263,3 +264,45 @@ class RenewalCase(AcmeCase):
 
     def installed(self, name):
         return self.inside("cat", f"/etc/{name}/fullchain.pem").stdout
+
+
+class JobsCase(AcmeCase):
+    """A test that runs get and put on their own, for a real service and for a second host."""
+
+    names = {"app": "app.example.com", "other": "other.example.com"}
+    # The same container under a second name, as a host that only gets "other".
+    first = "cert-get-put-test-first"
+    get_host = "getter"
+    pipelining = True
+
+    def inventory(self):
+        inventory = super().inventory()
+        hosts = inventory["all"]["hosts"]
+        inventory["all"]["hosts"] = {self.first: {**hosts[self.target], "ansible_host": self.target}, **hosts}
+        inventory["all"]["children"] = {"cert_get": {"hosts": {self.get_host: {}}}} if self.get_host else {}
+        return inventory
+
+    def entries(self):
+        return {"cert_get_put_certificates": [
+            {"name": "other", "names": [self.names["other"]], "targets": [{
+                "hosts": [self.first],
+                "directories": [{"path": "/etc/other"}],
+                "files": [{"content": "combined", "path": "/etc/other/combined.pem"}],
+            }]},
+            {"name": "app", "names": [self.names["app"]], "targets": [{
+                "hosts": [self.target],
+                "directories": [{"path": "/etc/tlsapp", "group": "tlsapp", "mode": "0750"}],
+                "files": [
+                    {"content": "fullchain", "path": "/etc/tlsapp/fullchain.pem"},
+                    {"content": "key", "path": "/etc/tlsapp/key.pem", "group": "tlsapp", "mode": "0640"},
+                ],
+                "services": [{"name": "tlsapp", "action": "restart"}],
+                "tls_check": {"port": 8443},
+            }]},
+        ]}
+
+    def put(self, *arguments, playbook="put", **options):
+        return self.play(playbook, *arguments, **{**self.entries(), **options})
+
+    def installed(self, path="/etc/tlsapp/fullchain.pem"):
+        return self.inside("cat", path).stdout
