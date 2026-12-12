@@ -16,15 +16,21 @@ export ANSIBLE_COLLECTIONS_PATH := $(COLLECTIONS)
 export ANSIBLE_CONFIG := $(WORKDIR)/tests/ansible.cfg
 export PYTHONDONTWRITEBYTECODE := 1
 
+# The files with integration tests. GitHub Actions runs each on its own runner.
+INTEGRATION ?= test*.py
+
 PLAYBOOKS := get put check put_and_check site rollback
 
-.PHONY: help venv collection yaml-lint ansible-lint ansible-syntax test-unit test-integration secret-scan check clean
+.PHONY: help venv collection yaml-lint ansible-lint ansible-syntax test-unit test-integration list-integration secret-scan \
+	check-static check clean
 
 help:
 	@echo "make check             every validation gate (needs podman and gitleaks; contacts no CA and no DNS provider)"
 	@echo "make yaml-lint | ansible-lint | ansible-syntax | secret-scan"
 	@echo "make test-unit         certificate list, validation and install logic"
-	@echo "make test-integration  get, put, check, rollback and timer in local containers"
+	@echo "make test-integration  get, put, check, rollback and timer in local containers;"
+	@echo "                       one file only with INTEGRATION=test_get.py"
+	@echo "make check-static      every gate but test-integration"
 	@echo "make clean             remove the virtual environment and the build directory"
 
 $(STAMP): requirements-dev.txt requirements-dev.yml
@@ -57,13 +63,18 @@ test-unit: collection
 	$(BIN)/python -m unittest discover -s tests/unit
 
 test-integration: collection
-	$(BIN)/python -m unittest discover -s tests/integration --failfast
+	$(BIN)/python -m unittest discover -s tests/integration -p '$(INTEGRATION)' --failfast
+
+list-integration:
+	@cd tests/integration && ls -1 $(INTEGRATION)
 
 secret-scan:
 	gitleaks git --config .gitleaks.toml --redact=100 --no-banner .
 	gitleaks git --staged --config .gitleaks.toml --redact=100 --no-banner .
 
-check: yaml-lint ansible-lint ansible-syntax test-unit test-integration secret-scan
+check-static: yaml-lint ansible-lint ansible-syntax test-unit secret-scan
+
+check: check-static test-integration
 	@echo "All validation gates passed."
 
 clean:
