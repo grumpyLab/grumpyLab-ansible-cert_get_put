@@ -12,9 +12,10 @@ After=network-online.target
 Type=oneshot
 User=ansible
 WorkingDirectory=/srv/ansible
-# The token stays on the get host with cert_get_put_cloudflare_credentials_file.
-# Without that setting, put CERT_GET_PUT_CLOUDFLARE_TOKEN=<token> in a file that
-# only root can read.
+# The credentials stay on the get host with cert_get_put_dns_credentials_file or
+# cert_get_put_dns_environment_file. Without these settings, put the variables that
+# your settings read, such as CERT_GET_PUT_DNS_TOKEN=<token>, in a file that only
+# root can read.
 #EnvironmentFile=/etc/cert_get_put/controller.env
 ExecStart=/usr/bin/ansible-playbook -i inventory.yml grumpylab.cert_get_put.get
 TimeoutStartSec=2h

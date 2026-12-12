@@ -11,6 +11,9 @@ Image={{ cert_get_put_image }}
 Volume={{ volume }}
 {% endfor %}
 Volume={{ cert_get_put_timer_dir }}:/opt/cert_get_put:ro,z
+{% if cert_get_put_secrets.environment %}
+EnvironmentFile={{ cert_get_put_secrets.environment }}
+{% endif %}
 {% for path in cert_get_put_container_tmpfs %}
 Tmpfs={{ path }}
 {% endfor %}
@@ -19,7 +22,7 @@ DropCapability=all
 NoNewPrivileges=true
 # The key Entrypoint= needs Podman 5.
 PodmanArgs={{ (['--entrypoint=python3'] + cert_get_put_podman_extra_args) | join(' ') }}
-Exec=/opt/cert_get_put/renew_due.py --non-interactive --no-random-sleep-on-renew
+Exec=/opt/cert_get_put/renew_due.py --non-interactive --no-random-sleep-on-renew {{ cert_get_put_dns_arguments | join(' ') }}
 
 [Service]
 Type=oneshot

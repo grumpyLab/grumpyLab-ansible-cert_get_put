@@ -6,13 +6,11 @@ import pathlib
 import sys
 import unittest
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from harness import ROOT, TOKEN, Case, podman  # noqa: E402
+from harness import ROOT, TOKEN, Case, example_provider, podman  # noqa: E402
 
-CREDENTIALS = "/etc/cert_get_put/cloudflare.ini"
+CREDENTIALS = "/etc/cert_get_put/credentials"
 
 
 class TimerTest(Case):
@@ -28,7 +26,8 @@ class TimerTest(Case):
         cls.settings = {
             "cert_get_put_timer_enabled": True,
             "cert_get_put_environment": "production",
-            "cert_get_put_cloudflare_credentials_file": CREDENTIALS,
+            "cert_get_put_dns_credentials_file": CREDENTIALS,
+            **example_provider("cloudflare"),
         }
 
     def inventory(self):
@@ -61,14 +60,15 @@ class TimerTest(Case):
 
     def test_05_generated_service_has_the_shared_definition(self):
         unit = self.inside("systemctl", "cat", "cert-get-put.service").stdout
-        image = yaml.safe_load((ROOT / "roles/get/defaults/main.yml").read_text())["cert_get_put_image"]
+        image = example_provider("cloudflare")["cert_get_put_image"]
         start = next(line for line in unit.splitlines() if line.startswith("ExecStart="))
         for part in (
             image, "--read-only", "--cap-drop all", "no-new-privileges",
             "/var/lib/cert_get_put/production:/etc/letsencrypt:z",
-            f"{CREDENTIALS}:/run/cert_get_put/cloudflare.ini:ro,z",
+            f"{CREDENTIALS}:/run/cert_get_put/credentials:ro,z",
             "/var/lib/cert_get_put/timer:/opt/cert_get_put:ro,z", "--entrypoint=python3",
-            "/opt/cert_get_put/renew_due.py --non-interactive --no-random-sleep-on-renew",
+            "/opt/cert_get_put/renew_due.py --non-interactive --no-random-sleep-on-renew --authenticator=dns-cloudflare",
+            "--dns-cloudflare-credentials=/run/cert_get_put/credentials --dns-cloudflare-propagation-seconds=30",
         ):
             self.assertIn(part, start.replace("--cap-drop=all", "--cap-drop all"))
         self.assertNotIn(TOKEN, unit)

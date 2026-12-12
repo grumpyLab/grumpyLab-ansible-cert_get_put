@@ -4,6 +4,10 @@
     cert_get_put_wanted: "{{ cert_get_put_selected | selectattr('source.type', 'equalto', 'certbot') }}"
     cert_get_put_decisions: []
 
+- name: Check the DNS provider
+  ansible.builtin.include_tasks: provider.yml
+  when: cert_get_put_wanted | length > 0 or cert_get_put_timer_enabled | bool
+
 - name: Look at the protection of the store
   ansible.builtin.stat:
     path: "{{ cert_get_put_store }}"

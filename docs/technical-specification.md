@@ -20,7 +20,7 @@ The certificate list is `cert_get_put_certificates`. Set these next to it, for e
 | `cert_get_put_renew_before_days` | `21` | The renewal window: renew when no more than this many days are left. An entry's `renew_before_days` overrides it. |
 | `cert_get_put_check_days` | `14` | The alert threshold: at this many days or fewer, a failed renewal and the check are errors |
 | `cert_get_put_defer_failures` | `false` | For a playbook of your own: roles keep the failures of single certificates, and the tasks `finish` of the role `common` report them later |
-| `cert_get_put_environment` | `staging` | `staging`, `production`, or `custom` |
+| `cert_get_put_environment` | `staging` | `staging` and `production` are Let's Encrypt's; `custom` is any other ACME server |
 | `cert_get_put_acme_server` | | ACME directory URL for `custom` |
 | `cert_get_put_state_dir` | `/var/lib/cert_get_put` | Where `get` leaves certificates and keys, on the get host: one store per environment. [Choose it on purpose](./usage.md#the-path-of-a-key). |
 | `cert_get_put_get_become` | `true` | Use root on the source host. `false` runs Podman rootless, with a state directory the user owns. |
@@ -33,11 +33,15 @@ The get host is the one host in the inventory group `cert_get`.
 |---|---|---|
 | `cert_get_put_agree_tos` | `false` | **MUST** be `true` to request: accepts the CA's terms of service |
 | `cert_get_put_account_email` | | Contact address for a new ACME account |
-| `cert_get_put_cloudflare_token` | `CERT_GET_PUT_CLOUDFLARE_TOKEN` in the environment | The token, for one-off runs |
-| `cert_get_put_cloudflare_credentials_file` | | Path on the get host of a certbot credentials file; used instead of the token |
-| `cert_get_put_dns_propagation_seconds` | `30` | Wait between writing the DNS record and asking the CA to check it |
+| `cert_get_put_dns_plugin` | | **MUST** be set: the name of certbot's plugin for the DNS provider, such as `dns-rfc2136` |
+| `cert_get_put_dns_credentials` | `{}` | The keys and values of the plugin's credentials file |
+| `cert_get_put_dns_environment` | `{}` | Environment variables for the plugin |
+| `cert_get_put_dns_credentials_file`, `cert_get_put_dns_environment_file` | | Paths of such files on the get host, each used instead of the mapping above. The credentials file may have any format that the plugin reads; the other has lines `KEY=value`. |
+| `cert_get_put_dns_credentials_needed` | `true` | `false` for a plugin that needs no credentials, for example because the get host has access of its own |
+| `cert_get_put_eab_kid`, `cert_get_put_eab_hmac_key` | | External account binding, for a CA that asks for it. Needed until the first request in an environment succeeded. |
+| `cert_get_put_dns_propagation_seconds` | | Wait between writing the DNS record and asking the CA to check it. Empty: the plugin's own default. |
 | `cert_get_put_force` | `false` | Request even when not due; use with `cert_get_put_only` |
-| `cert_get_put_image` | pinned | The certbot image; **MUST** be pinned by digest |
+| `cert_get_put_image` | | **MUST** be set: an image with certbot and the plugin, pinned by digest |
 | `cert_get_put_timer_enabled` | `false` | Install the quadlet and its timer |
 | `cert_get_put_timer_schedule` | `*-*-* 03,15:00:00` | systemd calendar expression |
 | `cert_get_put_podman_extra_args`, `cert_get_put_certbot_extra_args` | `[]` | More arguments; they are visible in the process list, so never put a secret in them |
@@ -69,7 +73,7 @@ Both are compared with the exact time left, not with whole days.
 
 | What happened | Result |
 |---|---|
-| A setting or the list is wrong, the terms are not accepted, or there is no token | Stops at once; nothing is requested |
+| A setting or the list is wrong, no DNS provider is chosen, the terms are not accepted, or credentials are missing | Stops at once; nothing is requested |
 | A request failed, and the stored certificate has more days left than the threshold | Warning; the run succeeds, and the next one tries again |
 | A request failed at or below the threshold, or without a certificate that fits the list | The run fails, after the other certificates |
 | A request with `cert_get_put_force` failed | The run fails, after the other certificates |
@@ -81,9 +85,11 @@ A failed request never touches the certificate in the store or on a target. `get
 
 When `get` and `put` are separate jobs, the exit code of each is enough to alert on: see [which job tells you what](./usage.md#which-job-tells-you-what).
 
-Certbot's reason for a failure cannot be judged reliably, so a token that the DNS provider rejects counts as a failed request, not as a wrong setting.
+Certbot's reason for a failure cannot be judged reliably, so credentials that the DNS provider rejects count as a failed request, not as a wrong setting.
 
 ## Get
+
+`get` first checks that a DNS provider is chosen, also when nothing is due. Then:
 
 1. Read each certificate in the store and decide whether it is due: it is missing, its names or key type differ from the list, or it is in its window.
 2. If nothing is due, stop. No container starts and nothing is contacted.
@@ -93,7 +99,7 @@ Each environment has its own directory in the store, with its own ACME account. 
 
 ### Container
 
-The official `certbot/dns-cloudflare` image runs read-only, without capabilities, and with `no-new-privileges`. It mounts the store and the credentials file, and nothing else. `roles/get/vars/main.yml` defines the mounts once, for the one-off run and for the quadlet.
+The image that you choose runs read-only, without capabilities, and with `no-new-privileges`. It mounts the store and the credentials, and nothing else. `get` derives the names of the plugin's options from its name, as certbot does: `dns-example` takes `--dns-example-credentials`. `roles/get/vars/main.yml` defines the mounts once, for the one-off run and for the quadlet.
 
 ### Timer
 
@@ -101,7 +107,7 @@ The optional quadlet `cert-get-put.container` renews what is in the store, and *
 
 It runs `renew_due.py` in the certbot image. That script decides with the same code and the same windows as `get`, has `certbot renew` renew exactly the certificates that are in their window, and applies the same rules to [failures](#failures): the service fails only when the alert threshold is reached.
 
-- `get` writes the code and the windows to `<state>/timer/`, for the whole list. After a change to the list or the numbers, run `get` once.
+- `get` writes the code and the windows to `<state>/timer/`, for the whole list. After a change to the list, the numbers or the DNS provider, run `get` once.
 - It renews a certificate as it is. New entries, and changed names or key types, take a run of `get`.
 - Neither path asks the CA for its renewal hints (ARI).
 
@@ -125,16 +131,22 @@ Directories are created but not rolled back. Only the last accepted set is kept.
 
 ## Secrets
 
-### Cloudflare token
+### Credentials
 
-| Step | Where it is |
+This covers the DNS provider's credentials and the key for external account binding.
+
+| Step | Where they are |
 |---|---|
-| Input | An environment variable on the controller, or a file on the get host that only its owner can read |
-| One-off run | A `0600` file in a new `0700` directory under the state directory; removed when the run ends, also after a failure |
-| Timer | The caller's credentials file, which this project never writes |
-| Container | The same file, mounted read-only |
+| Input | Settings that read the environment of the controller, or files on the get host that only their owner can read |
+| One-off run | `0600` files in a new `0700` directory under the state directory; removed when the run ends, also after a failure |
+| Timer | The caller's files, which this project never writes |
+| Container | The same files, mounted read-only in `/run/cert_get_put/`. Those for the environment are also in the environment of the container, which root can read on the get host while it runs. |
 
-The token **MUST NOT** appear in a process argument, a log, the image or this repository. Use an API token with `Zone:DNS:Edit` for the needed zones only, never the global API key. If the controller is killed during a run, remove `<state>/credentials.*` by hand.
+- They **MUST NOT** appear in a process argument, a log, an image or this repository.
+- Every value in these files is removed from certbot's output, on both paths, also in its URL, JSON and Base64 forms. Values with fewer than four characters stay, because they would garble the text. This happens on the get host, so the content of a file there never reaches the controller.
+- Settings with an empty value, or with one that certbot could not read back, stop `get` at once. The message names the key, never the value.
+- Give them access to DNS records of the needed zones only.
+- If the controller is killed during a run, remove `<state>/credentials.*` by hand.
 
 ### Where private keys exist
 
@@ -156,6 +168,7 @@ Keys are never written to a file of their own on the controller. Turn on `pipeli
 
 ## Extension points
 
+- **A DNS provider** is settings only: a certbot plugin and an image that holds it. Add a file to `examples/providers/`.
 - **A source** is a task file `roles/put/tasks/source_<type>.yml` that sets `cert_get_put_certificate_pem`, `cert_get_put_chain_pem` and `cert_get_put_key_pem`, or the reason in `cert_get_put_rejection` when it has no certificate.
 - **An install method** is a task file `roles/put/tasks/method_<name>.yml` that receives the validated `cert_get_put_bundle`. It **MUST** change nothing when nothing differs, **MUST** support check mode, and **MUST** return to the previous certificate on failure. A device with an API would be one.
 
@@ -172,8 +185,8 @@ Both are registered in `plugins/plugin_utils/certificates.py`, which also checks
 | `test-integration` | The playbooks, against local containers |
 | `secret-scan` | Git history and staged files |
 
-The integration tests contact no CA and no DNS provider. Get runs the pinned certbot image on a Podman network without a route out, against [Pebble](https://github.com/letsencrypt/pebble) (an ACME server for tests) and a fake Cloudflare API. Put runs against a Debian 13 container with systemd. To test renewal, a certificate of a chosen age takes the place of the one in the store, and the timer's generated command runs on that store. `get` runs without root on the machine that runs the tests, which is Linux in GitHub Actions and may be macOS elsewhere. The first run downloads images, Python packages and one Ansible collection.
+The integration tests contact no CA and no DNS provider. Get runs the pinned certbot images on a Podman network without a route out, against [Pebble](https://github.com/letsencrypt/pebble) (an ACME server for tests) and two DNS providers: a fake Cloudflare API, and a BIND server that takes signed updates. With BIND, Pebble really looks up the DNS record, and requires external account binding. Put runs against a Debian 13 container with systemd. To test renewal, a certificate of a chosen age takes the place of the one in the store, and the timer's generated command runs on that store. `get` runs without root on the machine that runs the tests, which is Linux in GitHub Actions and may be macOS elsewhere. The first run downloads images, Python packages and one Ansible collection.
 
-Every integration run also checks that no key and no token appears in the output at `-vvv`.
+Every integration run also checks that no key and no credential appears in the output at `-vvv`.
 
-Not covered: a real CA, a start by the timer itself, the real Cloudflare API, SELinux in enforcing mode on a target, and Linux distributions other than Debian 13.
+Not covered: a real CA, a start by the timer itself, the API of a real DNS provider, SELinux in enforcing mode on a target, and Linux distributions other than Debian 13.

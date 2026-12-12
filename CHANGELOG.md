@@ -4,6 +4,8 @@
 
 ### Changed defaults and behavior
 
+- **There is no default DNS provider.** Set `cert_get_put_dns_plugin`, `cert_get_put_image` and the credentials; `examples/providers/cloudflare.yml` has the settings for the former default. `cert_get_put_cloudflare_token`, `cert_get_put_cloudflare_credentials_file` and the variable `CERT_GET_PUT_CLOUDFLARE_TOKEN` are gone.
+- `cert_get_put_dns_propagation_seconds` is empty by default, which means the plugin's own default.
 - **A certificate is renewed when 21 days are left**, not at a third of its lifetime. For a 90-day certificate that is nine days later than before. Set `cert_get_put_renew_before_days: 30` to keep the old moment.
 - **The timer on the get host follows the same window**, with the per-certificate `renew_before_days`. It no longer follows certbot's own rule and the CA's renewal hints, and renews only what is in the list. Run `get` once to update an installed timer, and after each change to the list.
 - **A failed renewal does not stop the other certificates.** It is a warning, with exit code 0, while more days are left than `cert_get_put_check_days`, and an error after the other certificates at or below it. A failed first or forced request is always an error.
@@ -17,6 +19,9 @@
 
 ### Added
 
+- Any DNS provider with a certbot plugin: `cert_get_put_dns_plugin`, `cert_get_put_dns_credentials`, `cert_get_put_dns_environment`, the same two as files on the get host, and `cert_get_put_dns_credentials_needed`.
+- External account binding: `cert_get_put_eab_kid` and `cert_get_put_eab_hmac_key`.
+- Every credential is removed from certbot's output, also in the log of the timer.
 - `cert_get_put_renew_before_days` (default `21`) and `cert_get_put_defer_failures` (default `false`).
 - The playbook `put_and_check`, for a setup with two scheduled jobs: `get` by day, `put_and_check` by night. Example systemd units for both.
 - `cert_get_put_pickup_host`, `cert_get_put_pickup_dir` and `cert_get_put_pickup_become`: where `put` picks up certificates. The defaults are where `get` leaves them, as before.

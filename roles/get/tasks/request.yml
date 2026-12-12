@@ -1,44 +1,57 @@
 ---
 - name: Check the request settings
   ansible.builtin.assert:
-    that:
-      - cert_get_put_agree_tos | bool
-      - cert_get_put_image is search('@sha256:[0-9a-f]{64}$')
-    fail_msg: >-
-      Set cert_get_put_agree_tos to true to accept the CA's terms of service, and pin
-      cert_get_put_image by digest.
+    that: cert_get_put_agree_tos | bool
+    fail_msg: Set cert_get_put_agree_tos to true to accept the CA's terms of service.
     quiet: true
 
-- name: Look for a usable Cloudflare token
+# A file on the get host takes the place of the values in the settings.
+- name: Prepare the credentials
   ansible.builtin.set_fact:
-    cert_get_put_token_usable: >-
-      {{ cert_get_put_cloudflare_credentials_file | length > 0
-         or cert_get_put_cloudflare_token is match('^[A-Za-z0-9_-]+$') }}
+    cert_get_put_prepared: >-
+      {{ ({} if cert_get_put_dns_credentials_file else cert_get_put_dns_credentials)
+         | grumpylab.cert_get_put.cert_credential_files(
+             {} if cert_get_put_dns_environment_file else cert_get_put_dns_environment,
+             cert_get_put_eab_kid, cert_get_put_eab_hmac_key) }}
   no_log: true
 
-- name: Stop without a usable Cloudflare token
+- name: Note what is wrong with the credentials
+  ansible.builtin.set_fact:
+    cert_get_put_credential_problems: >-
+      {{ cert_get_put_prepared.problems
+         + (['there are none'] if cert_get_put_dns_credentials_needed | bool
+            and not (cert_get_put_dns_credentials_file or cert_get_put_dns_environment_file)
+            and cert_get_put_prepared.problems | length == 0
+            and not (cert_get_put_prepared.files.credentials is defined or cert_get_put_prepared.files.environment is defined)
+            else []) }}
+  no_log: true
+
+- name: Stop without usable credentials
   ansible.builtin.assert:
-    that: cert_get_put_token_usable | bool
+    that: cert_get_put_credential_problems | length == 0
     fail_msg: >-
-      No usable Cloudflare token. Set CERT_GET_PUT_CLOUDFLARE_TOKEN in the environment of
-      ansible-playbook, or point cert_get_put_cloudflare_credentials_file at a file on the get host.
+      No usable credentials for {{ cert_get_put_dns_plugin }}: {{ cert_get_put_credential_problems | join('; ') }}.
+      Set cert_get_put_dns_credentials or cert_get_put_dns_environment, or point cert_get_put_dns_credentials_file or
+      cert_get_put_dns_environment_file at a file on the get host.
     quiet: true
 
 # A missing file would fail every request, and look like a CA that does not answer.
-- name: Look for the credentials file
+- name: Look for the credentials files
   ansible.builtin.stat:
-    path: "{{ cert_get_put_cloudflare_credentials_file }}"
+    path: "{{ item }}"
     get_checksum: false
   become: "{{ cert_get_put_get_become }}"
+  loop: "{{ [cert_get_put_dns_credentials_file, cert_get_put_dns_environment_file] | select }}"
   register: cert_get_put_credentials_stat
-  when: cert_get_put_cloudflare_credentials_file | length > 0
 
-- name: Stop without the credentials file
+- name: Stop when a credentials file is missing
   ansible.builtin.assert:
-    that: cert_get_put_credentials_stat.stat.exists
-    fail_msg: cert_get_put_cloudflare_credentials_file does not exist on the get host.
+    that: item.stat.exists
+    fail_msg: "{{ item.item }} does not exist on the get host."
     quiet: true
-  when: cert_get_put_cloudflare_credentials_file | length > 0
+  loop: "{{ cert_get_put_credentials_stat.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 
 - name: Create the store
   ansible.builtin.file:
@@ -60,23 +73,28 @@
         prefix: credentials.
       register: cert_get_put_credentials_dir
       changed_when: false
-      when: cert_get_put_cloudflare_credentials_file | length == 0
 
     - name: Write the credentials
       ansible.builtin.copy:
-        content: "dns_cloudflare_api_token = {{ cert_get_put_cloudflare_token }}\n"
-        dest: "{{ cert_get_put_credentials_dir.path }}/cloudflare.ini"
+        content: "{{ item.value }}"
+        dest: "{{ cert_get_put_credentials_dir.path }}/{{ item.key }}"
         mode: "0600"
+      loop: "{{ cert_get_put_prepared.files | dict2items }}"
       no_log: true
       changed_when: false
-      when: cert_get_put_cloudflare_credentials_file | length == 0
+
+    - name: Name the files that the container gets
+      ansible.builtin.set_fact:
+        cert_get_put_secrets:
+          credentials: "{{ cert_get_put_dns_credentials_file or (directory ~ 'credentials' if 'credentials' in written else '') }}"
+          environment: "{{ cert_get_put_dns_environment_file or (directory ~ 'environment' if 'environment' in written else '') }}"
+          account: "{{ directory ~ 'account' if 'account' in written else '' }}"
+      vars:
+        directory: "{{ cert_get_put_credentials_dir.path }}/"
+        written: "{{ cert_get_put_prepared.files.keys() | list }}"
 
     - name: Run certbot for each certificate
       ansible.builtin.include_tasks: certbot.yml
-      vars:
-        cert_get_put_credentials_path: >-
-          {{ cert_get_put_cloudflare_credentials_file
-             or cert_get_put_credentials_dir.path ~ '/cloudflare.ini' }}
       loop: "{{ cert_get_put_requests }}"
       loop_control:
         loop_var: cert_get_put_request
@@ -88,3 +106,7 @@
         state: absent
       changed_when: false
       when: cert_get_put_credentials_dir.path is defined
+
+    - name: Forget the credentials
+      ansible.builtin.set_fact:
+        cert_get_put_prepared: {}

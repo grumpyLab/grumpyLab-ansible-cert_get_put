@@ -18,8 +18,9 @@ The specifications are normative and use RFC 2119 keywords. If a request would b
 ## Changes
 
 - Validate every change with `make check`. It needs Podman and gitleaks.
-- Never contact Let's Encrypt (staging included) or Cloudflare from a test, and never use a real token in one.
-- A task that handles a private key or the token uses `no_log: true`. Report its failure from a separate task that prints only safe text.
+- Never contact a certificate authority (staging included) or a DNS provider from a test, and never use a real credential in one.
+- No role, playbook or plugin may know a DNS provider. A provider is a file in `examples/providers/`.
+- A task that handles a private key or a credential uses `no_log: true`. Report its failure from a separate task that prints only safe text.
 - A new certificate is a list entry, never code. A new source or install method follows [the extension points](docs/technical-specification.md#extension-points).
 - Pin images by multi-architecture digest, GitHub Actions by commit, and Python tools by version.
 - Record a choice that others might question in [docs/decisions](docs/decisions/README.md), and open work in the [backlog](docs/backlog.md).
