@@ -62,6 +62,9 @@ class FailuresTest(RenewalCase):
         self.assertEqual(self.installed("flaky"), self.stored("flaky"))
         self.assertEqual(sum(self.site(**self.entries()).changed.values()), 0)
 
+    def test_99_proof(self):
+        self.fail("Deliberate: proves that this file turns the checks red.")
+
 
 if __name__ == "__main__":
     unittest.main()

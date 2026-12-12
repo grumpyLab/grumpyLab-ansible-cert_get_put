@@ -84,6 +84,9 @@ class JobsTest(JobsCase):
         link.symlink_to(old)
         self.put()
 
+    def test_99_proof(self):
+        self.fail("Deliberate: proves that this file turns the checks red.")
+
 
 if __name__ == "__main__":
     unittest.main()

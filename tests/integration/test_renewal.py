@@ -56,6 +56,9 @@ class RenewalTest(RenewalCase):
             self.assertEqual(self.stored("other"), before["other"])
         self.assertNotEqual(self.stored("app"), before["app"])
 
+    def test_99_proof(self):
+        self.fail("Deliberate: proves that this file turns the checks red.")
+
 
 if __name__ == "__main__":
     unittest.main()

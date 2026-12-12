@@ -74,6 +74,9 @@ class PickupTest(JobsCase):
         self.assertEqual(self.inside("find", "/var/lib/cert_get_put/custom", "(", "-not", "-user", "root", "-o",
                                      "-name", "privkey*", "-type", "f", "-perm", "/077", ")").stdout, "")
 
+    def test_99_proof(self):
+        self.fail("Deliberate: proves that this file turns the checks red.")
+
 
 if __name__ == "__main__":
     unittest.main()
