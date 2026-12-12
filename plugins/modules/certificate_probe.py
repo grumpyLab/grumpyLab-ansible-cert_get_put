@@ -1,5 +1,5 @@
 #!/usr/bin/python
-# Copyright 2026 jdkelleher
+# Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
@@ -33,16 +33,16 @@ attributes:
     description: Changes nothing in any mode.
     support: full
 author:
-  - jdkelleher (@jdkelleher)
+  - grumpyLab
 """
 
 EXAMPLES = r"""
 - name: Read an installed certificate
-  jdkelleher.cert_get_put.certificate_probe:
+  grumpylab.cert_get_put.certificate_probe:
     path: /etc/ssl/example/fullchain.pem
 
 - name: Read the certificate a service presents
-  jdkelleher.cert_get_put.certificate_probe:
+  grumpylab.cert_get_put.certificate_probe:
     port: 443
     server_name: www.example.com
 """

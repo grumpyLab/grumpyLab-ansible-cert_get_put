@@ -1,4 +1,4 @@
-# Copyright 2026 jdkelleher
+# Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
 """Put, check and rollback against a container with a real service manager."""
 

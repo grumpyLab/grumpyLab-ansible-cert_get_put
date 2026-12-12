@@ -7,7 +7,7 @@
 - name: Validate the certificate, its key and its chain
   ansible.builtin.set_fact:
     cert_get_put_bundle: >-
-      {{ cert_get_put_plan.certificate | jdkelleher.cert_get_put.cert_bundle(
+      {{ cert_get_put_plan.certificate | grumpylab.cert_get_put.cert_bundle(
            cert_get_put_certificate_pem, cert_get_put_chain_pem, cert_get_put_key_pem,
            min_days=cert_get_put_min_days | int) }}
   no_log: true

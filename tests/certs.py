@@ -1,4 +1,4 @@
-# Copyright 2026 jdkelleher
+# Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
 """Throwaway certificates for the tests. Nothing here is trusted by anything."""
 

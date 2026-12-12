@@ -1,4 +1,4 @@
-# Copyright 2026 jdkelleher
+# Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
 """Install, interruption and rollback logic of the certificate_files module."""
 

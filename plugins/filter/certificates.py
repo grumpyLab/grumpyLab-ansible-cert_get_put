@@ -1,4 +1,4 @@
-# Copyright 2026 jdkelleher
+# Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
 """Ansible filters over plugin_utils/certificates.py."""
 
@@ -7,7 +7,7 @@ from __future__ import annotations
 import functools
 
 from ansible.errors import AnsibleFilterError
-from ansible_collections.jdkelleher.cert_get_put.plugins.plugin_utils import certificates
+from ansible_collections.grumpylab.cert_get_put.plugins.plugin_utils import certificates
 
 
 def _filter(function):

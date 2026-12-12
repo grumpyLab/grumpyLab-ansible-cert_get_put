@@ -12,9 +12,9 @@
     label: "{{ item.path }}"
 
 - name: Install the files
-  jdkelleher.cert_get_put.certificate_files:
+  grumpylab.cert_get_put.certificate_files:
     backup_dir: "{{ cert_get_put_backup_dir }}/{{ cert_get_put_plan.id }}"
-    files: "{{ cert_get_put_plan.target.files | jdkelleher.cert_get_put.cert_install_files(cert_get_put_bundle.contents) }}"
+    files: "{{ cert_get_put_plan.target.files | grumpylab.cert_get_put.cert_install_files(cert_get_put_bundle.contents) }}"
   become: true
   register: cert_get_put_installed
   no_log: true
@@ -34,7 +34,7 @@
       ansible.builtin.include_tasks: services.yml
 
     - name: Read the certificate that the service presents
-      jdkelleher.cert_get_put.certificate_probe:
+      grumpylab.cert_get_put.certificate_probe:
         port: "{{ cert_get_put_plan.target.tls_check.port }}"
         address: "{{ cert_get_put_plan.target.tls_check.address }}"
         server_name: "{{ cert_get_put_plan.target.tls_check.server_name }}"
@@ -43,12 +43,12 @@
       delay: 2
       until: >-
         cert_get_put_served is success and
-        (cert_get_put_served.certificates[0] | jdkelleher.cert_get_put.cert_describe).fingerprint
+        (cert_get_put_served.certificates[0] | grumpylab.cert_get_put.cert_describe).fingerprint
         == cert_get_put_bundle.summary.fingerprint
       when: cert_get_put_plan.target.tls_check is not none
 
     - name: Accept the new files
-      jdkelleher.cert_get_put.certificate_files:
+      grumpylab.cert_get_put.certificate_files:
         state: committed
         backup_dir: "{{ cert_get_put_backup_dir }}/{{ cert_get_put_plan.id }}"
       become: true
@@ -59,7 +59,7 @@
         cert_get_put_failure: "{{ ansible_failed_task.name }}: {{ cert_get_put_error_text }}"
 
     - name: Restore the previous files
-      jdkelleher.cert_get_put.certificate_files:
+      grumpylab.cert_get_put.certificate_files:
         state: rolled_back
         backup_dir: "{{ cert_get_put_backup_dir }}/{{ cert_get_put_plan.id }}"
       become: true

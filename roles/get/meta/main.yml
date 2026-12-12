@@ -1,6 +1,6 @@
 ---
 galaxy_info:
-  author: jdkelleher
+  author: grumpyLab
   description: Request and renew certificates with certbot in a Podman container.
   license: Apache-2.0
   min_ansible_version: "2.22"
@@ -9,4 +9,4 @@ galaxy_info:
       versions:
         - trixie
 dependencies:
-  - role: jdkelleher.cert_get_put.common
+  - role: grumpylab.cert_get_put.common

@@ -1,4 +1,4 @@
-# Copyright 2026 jdkelleher
+# Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
 """Shared parts of the integration tests: containers, playbook runs and leak checks."""
 
@@ -41,6 +41,17 @@ def remove(*containers):
     podman("rm", "--force", "--time=0", "--ignore", *containers)
 
 
+def clean_up(*command):
+    """Tidy after the tests. A failure is shown but does not fail them.
+
+    Rootless Podman on some hosts may not stop its own network helper, and then
+    reports an error for a container that it did remove.
+    """
+    result = podman(*command, check=False)
+    if result.returncode:
+        print(f"clean-up: podman {' '.join(command)}: {result.stderr.strip()}", file=sys.stderr)
+
+
 class Play:
     """The outcome of one ansible-playbook run."""
 
@@ -68,7 +79,7 @@ class Case(unittest.TestCase):
     def start_target(cls):
         podman("build", "--quiet", "--tag", TARGET_IMAGE, ROOT / "tests/integration/target")
         remove(cls.target)
-        cls.addClassCleanup(remove, cls.target)
+        cls.addClassCleanup(clean_up, "rm", "--force", "--time=0", "--ignore", cls.target)
         podman("run", "--detach", "--name", cls.target, "--systemd=always", "--network=none", TARGET_IMAGE)
         for _ in range(60):
             state = cls.inside("systemctl", "is-system-running", check=False).stdout.strip()
@@ -95,7 +106,7 @@ class Case(unittest.TestCase):
         result = Play(subprocess.run(
             [pathlib.Path(sys.executable).parent / "ansible-playbook", "-vvv", "--diff",
              "-i", self.work / "inventory.json", "-e", f"@{self.work / 'settings.json'}",
-             *arguments, f"jdkelleher.cert_get_put.{name}"],
+             *arguments, f"grumpylab.cert_get_put.{name}"],
             capture_output=True, text=True, env={**os.environ, **ANSIBLE_ENVIRONMENT, **(environment or {})},
         ))
         self.assertNotIn("PRIVATE KEY", result.output)

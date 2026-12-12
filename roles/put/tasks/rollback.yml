@@ -1,7 +1,7 @@
 ---
 - name: Find the installs to roll back
   ansible.builtin.set_fact:
-    cert_get_put_plans: "{{ cert_get_put_selected | jdkelleher.cert_get_put.cert_for_host(inventory_hostname, group_names) }}"
+    cert_get_put_plans: "{{ cert_get_put_selected | grumpylab.cert_get_put.cert_for_host(inventory_hostname, group_names) }}"
 
 - name: Require a choice of certificates
   ansible.builtin.assert:

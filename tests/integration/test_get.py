@@ -1,4 +1,4 @@
-# Copyright 2026 jdkelleher
+# Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
 """Get with the pinned certbot image, against a local ACME server and a fake Cloudflare API.
 
@@ -17,7 +17,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from harness import ROOT, TOKEN, Case, podman, remove, run  # noqa: E402
+from harness import ROOT, TOKEN, Case, clean_up, podman, remove, run  # noqa: E402
 
 NETWORK = "cert-get-put-test"
 ACME, DNS = "cert-get-put-test-acme", "cert-get-put-test-dns"
@@ -40,8 +40,8 @@ class GetTest(Case):
         cls.start_target()
         remove(ACME, DNS)
         podman("network", "rm", "--force", NETWORK)
-        cls.addClassCleanup(podman, "network", "rm", "--force", NETWORK)
-        cls.addClassCleanup(remove, ACME, DNS)
+        cls.addClassCleanup(clean_up, "network", "rm", "--force", NETWORK)
+        cls.addClassCleanup(clean_up, "rm", "--force", "--time=0", "--ignore", ACME, DNS)
         podman("network", "create", "--internal", NETWORK)
         podman("run", "--detach", "--name", ACME, "--network", NETWORK, "--env", "PEBBLE_VA_ALWAYS_VALID=1",
                "--env", "PEBBLE_VA_NOSLEEP=1", "--env", "PEBBLE_WFE_NONCEREJECT=0", ACME_IMAGE)
@@ -60,7 +60,8 @@ class GetTest(Case):
             "cert_get_put_podman_extra_args": [
                 f"--network={NETWORK}", f"--env=CLOUDFLARE_BASE_URL=http://{DNS}:8080",
             ],
-            "cert_get_put_certbot_extra_args": ["--no-verify-ssl"],
+            # Without a profile Pebble picks one at random, and one of them lasts six days.
+            "cert_get_put_certbot_extra_args": ["--no-verify-ssl", "--required-profile=default"],
         }
 
     def entries(self, names=(NAME,), key_type="ecdsa"):

@@ -48,7 +48,7 @@
   when: cert_get_put_certbot.rc | default(1) != 0
 
 - name: Read the new certificate
-  jdkelleher.cert_get_put.certificate_probe:
+  grumpylab.cert_get_put.certificate_probe:
     path: "{{ cert_get_put_store }}/live/{{ cert_get_put_request.certificate.name }}/cert.pem"
   register: cert_get_put_obtained
 
@@ -58,4 +58,4 @@
     fail_msg: "{{ cert_get_put_request.certificate.name }}: still due after certbot ran: {{ remaining | join(', ') }}"
     quiet: true
   vars:
-    remaining: "{{ cert_get_put_request.certificate | jdkelleher.cert_get_put.cert_due(cert_get_put_obtained.certificates | join('\n')) }}"
+    remaining: "{{ cert_get_put_request.certificate | grumpylab.cert_get_put.cert_due(cert_get_put_obtained.certificates | join('\n')) }}"

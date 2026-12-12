@@ -1,11 +1,11 @@
 ---
 - name: Find the certificates on this host
   ansible.builtin.set_fact:
-    cert_get_put_plans: "{{ cert_get_put_selected | jdkelleher.cert_get_put.cert_for_host(inventory_hostname, group_names) }}"
+    cert_get_put_plans: "{{ cert_get_put_selected | grumpylab.cert_get_put.cert_for_host(inventory_hostname, group_names) }}"
 
 - name: Read the installed certificates
-  jdkelleher.cert_get_put.certificate_probe:
-    path: "{{ item.target | jdkelleher.cert_get_put.cert_path }}"
+  grumpylab.cert_get_put.certificate_probe:
+    path: "{{ item.target | grumpylab.cert_get_put.cert_path }}"
   become: true
   loop: "{{ cert_get_put_plans }}"
   loop_control:
@@ -14,7 +14,7 @@
   failed_when: false
 
 - name: Read the served certificates
-  jdkelleher.cert_get_put.certificate_probe:
+  grumpylab.cert_get_put.certificate_probe:
     port: "{{ item.target.tls_check.port }}"
     address: "{{ item.target.tls_check.address }}"
     server_name: "{{ item.target.tls_check.server_name }}"
@@ -28,7 +28,7 @@
 - name: Compare with the threshold
   ansible.builtin.set_fact:
     cert_get_put_report: >-
-      {{ cert_get_put_plans | jdkelleher.cert_get_put.cert_expiry_report(
+      {{ cert_get_put_plans | grumpylab.cert_get_put.cert_expiry_report(
            cert_get_put_on_disk.results, cert_get_put_in_use.results, cert_get_put_check_days | int) }}
 
 - name: Report the days left

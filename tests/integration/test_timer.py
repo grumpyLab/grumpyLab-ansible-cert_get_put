@@ -1,4 +1,4 @@
-# Copyright 2026 jdkelleher
+# Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
 """The optional quadlet and timer, read by a real systemd. The renewal itself never starts."""
 

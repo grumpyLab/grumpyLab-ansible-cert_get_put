@@ -36,7 +36,7 @@ $(STAMP): requirements-dev.txt requirements-dev.yml
 venv: $(STAMP)
 
 collection: venv
-	@rm -rf $(BUILD)/dist $(COLLECTIONS)/ansible_collections/jdkelleher
+	@rm -rf $(BUILD)/dist $(COLLECTIONS)/ansible_collections/grumpylab
 	@$(BIN)/ansible-galaxy collection build --force --output-path $(BUILD)/dist . >/dev/null
 	@$(BIN)/ansible-galaxy collection install --offline --force $(BUILD)/dist/*.tar.gz -p $(COLLECTIONS) >/dev/null
 	@echo "Built and installed the collection in $(COLLECTIONS)."
@@ -49,7 +49,7 @@ ansible-lint: collection
 
 ansible-syntax: collection
 	@set -euo pipefail; for name in $(PLAYBOOKS); do \
-		$(BIN)/ansible-playbook -i examples/inventory.yml --syntax-check jdkelleher.cert_get_put.$$name >/dev/null; \
+		$(BIN)/ansible-playbook -i examples/inventory.yml --syntax-check grumpylab.cert_get_put.$$name >/dev/null; \
 		echo "syntax ok: $$name"; \
 	done
 

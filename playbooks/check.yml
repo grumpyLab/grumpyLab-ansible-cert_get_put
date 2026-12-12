@@ -3,4 +3,4 @@
   hosts: "{{ cert_get_put_hosts | default('all') }}"
   gather_facts: false
   roles:
-    - role: jdkelleher.cert_get_put.check
+    - role: grumpylab.cert_get_put.check

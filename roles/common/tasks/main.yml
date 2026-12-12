@@ -14,7 +14,7 @@
 
 - name: Check the certificate list
   ansible.builtin.set_fact:
-    cert_get_put_list: "{{ cert_get_put_certificates | jdkelleher.cert_get_put.cert_normalize(groups) }}"
+    cert_get_put_list: "{{ cert_get_put_certificates | grumpylab.cert_get_put.cert_normalize(groups) }}"
 
 - name: Check the selected names
   ansible.builtin.assert:

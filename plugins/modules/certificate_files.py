@@ -1,5 +1,5 @@
 #!/usr/bin/python
-# Copyright 2026 jdkelleher
+# Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
 
 from __future__ import annotations
@@ -58,12 +58,12 @@ attributes:
     description: Reports whether files would change, and writes nothing.
     support: full
 author:
-  - jdkelleher (@jdkelleher)
+  - grumpyLab
 """
 
 EXAMPLES = r"""
 - name: Install a certificate and its key
-  jdkelleher.cert_get_put.certificate_files:
+  grumpylab.cert_get_put.certificate_files:
     backup_dir: /var/lib/cert_get_put/installed/www
     files:
       - path: /etc/ssl/www/fullchain.pem

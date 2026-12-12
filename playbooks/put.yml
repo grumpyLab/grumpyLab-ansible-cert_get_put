@@ -7,4 +7,4 @@
   serial: "{{ cert_get_put_serial | default(1) }}"
   max_fail_percentage: 0
   roles:
-    - role: jdkelleher.cert_get_put.put
+    - role: grumpylab.cert_get_put.put

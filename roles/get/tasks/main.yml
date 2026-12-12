@@ -5,7 +5,7 @@
     cert_get_put_requests: []
 
 - name: Read the certificates already in the store
-  jdkelleher.cert_get_put.certificate_probe:
+  grumpylab.cert_get_put.certificate_probe:
     path: "{{ cert_get_put_store }}/live/{{ item.name }}/cert.pem"
   become: "{{ cert_get_put_get_become }}"
   loop: "{{ cert_get_put_wanted }}"
@@ -19,7 +19,7 @@
       {{ cert_get_put_requests + ([{'certificate': item.item, 'reasons': reasons}] if reasons else []) }}
   vars:
     reasons: >-
-      {{ (item.item | jdkelleher.cert_get_put.cert_due(item.certificates | join('\n')))
+      {{ (item.item | grumpylab.cert_get_put.cert_due(item.certificates | join('\n')))
          + (['it was forced'] if cert_get_put_force | bool else []) }}
   loop: "{{ cert_get_put_stored.results }}"
   loop_control:

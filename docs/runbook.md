@@ -20,16 +20,16 @@ Commands assume an inventory with the certificate list, as in [`examples/`](../e
 3. Preview, then request from staging:
 
    ```bash
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.get --check
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.get
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.get --check
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.get
    ```
 
 4. Request from production, preview the install, and install:
 
    ```bash
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.get -e cert_get_put_environment=production
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.put -e cert_get_put_environment=production --check
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.put -e cert_get_put_environment=production
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.get -e cert_get_put_environment=production
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.put -e cert_get_put_environment=production --check
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.put -e cert_get_put_environment=production
    ```
 
 5. Configure the service to use the installed paths. On the very first install, a service that does not use TLS yet fails its `tls_check`, and the files are removed again. Leave `tls_check` out, install, configure the service, then add it.
@@ -42,8 +42,8 @@ A second run of either playbook must report `changed=0`.
 Run `site` at least weekly, by hand or from a scheduler:
 
 ```bash
-ansible-playbook -i inventory.yml jdkelleher.cert_get_put.site
-ansible-playbook -i inventory.yml jdkelleher.cert_get_put.check
+ansible-playbook -i inventory.yml grumpylab.cert_get_put.site
+ansible-playbook -i inventory.yml grumpylab.cert_get_put.check
 ```
 
 Only due certificates are requested, and only changed ones are installed.
@@ -70,7 +70,7 @@ A failed install rolls itself back; the message says whether the services recove
 To return to the previous certificate by hand:
 
 ```bash
-ansible-playbook -i inventory.yml jdkelleher.cert_get_put.rollback -e '{"cert_get_put_only": ["www"]}'
+ansible-playbook -i inventory.yml grumpylab.cert_get_put.rollback -e '{"cert_get_put_only": ["www"]}'
 ```
 
 The next `put` installs the newest certificate again, so fix the cause first, or leave the certificate out with `cert_get_put_only`.
@@ -80,7 +80,7 @@ The next `put` installs the newest certificate again, so fix the cause first, or
 1. Request a new certificate, which always has a new key, and install it:
 
    ```bash
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.site -e cert_get_put_force=true -e '{"cert_get_put_only": ["www"]}'
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.site -e cert_get_put_force=true -e '{"cert_get_put_only": ["www"]}'
    ```
 
 2. Revoke the old one with certbot, from the older `cert<N>.pem` in `<state>/<environment>/archive/www/`.

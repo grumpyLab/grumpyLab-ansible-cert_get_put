@@ -14,7 +14,7 @@ Get certificates with certbot in a Podman container, and put them on hosts with 
 - **Put** validates each certificate, installs it, reloads the service only when something changed, and restores the previous files if the service fails.
 - **Check** reports the days left on every installed and served certificate.
 
-The project is the Ansible collection `jdkelleher.cert_get_put`. (Collection names cannot contain capitals or hyphens, so the repository and the collection are named differently.)
+The project is the Ansible collection `grumpylab.cert_get_put`. (Collection names cannot contain capitals or hyphens, so the collection is named differently from the repository.)
 
 ## Requirements
 
@@ -64,15 +64,15 @@ The project is the Ansible collection `jdkelleher.cert_get_put`. (Collection nam
 
    ```bash
    read -rs CERT_GET_PUT_CLOUDFLARE_TOKEN && export CERT_GET_PUT_CLOUDFLARE_TOKEN
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.get --check
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.get
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.get --check
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.get
    ```
 
 5. Switch to production, and install:
 
    ```bash
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.site -e cert_get_put_environment=production
-   ansible-playbook -i inventory.yml jdkelleher.cert_get_put.check
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.site -e cert_get_put_environment=production
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.check
    ```
 
    Once production works, set `cert_get_put_environment: production` next to the list.
@@ -83,11 +83,11 @@ The project is the Ansible collection `jdkelleher.cert_get_put`. (Collection nam
 
 | Playbook | Does |
 |---|---|
-| `jdkelleher.cert_get_put.get` | Requests or renews what is due |
-| `jdkelleher.cert_get_put.put` | Installs on the target hosts, one host at a time |
-| `jdkelleher.cert_get_put.site` | Both, in that order |
-| `jdkelleher.cert_get_put.check` | Reports expiry, and fails under a threshold |
-| `jdkelleher.cert_get_put.rollback` | Restores the previous files |
+| `grumpylab.cert_get_put.get` | Requests or renews what is due |
+| `grumpylab.cert_get_put.put` | Installs on the target hosts, one host at a time |
+| `grumpylab.cert_get_put.site` | Both, in that order |
+| `grumpylab.cert_get_put.check` | Reports expiry, and fails under a threshold |
+| `grumpylab.cert_get_put.rollback` | Restores the previous files |
 
 ## Security notes
 
