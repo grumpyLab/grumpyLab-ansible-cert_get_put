@@ -143,7 +143,7 @@ This covers the DNS provider's credentials and the key for external account bind
 | Container | The same files, mounted read-only in `/run/cert_get_put/`. Those for the environment are also in the environment of the container, which root can read on the get host while it runs. |
 
 - They **MUST NOT** appear in a process argument, a log, an image or this repository.
-- Every value in these files is removed from certbot's output, on both paths, also in its URL, JSON and Base64 forms. Values with fewer than four characters stay, because they would garble the text. This happens on the get host, so the content of a file there never reaches the controller.
+- Every value in these files is removed from certbot's output, on both paths, also in its URL, JSON and Base64 forms, and inside a longer Base64 text such as a `user:password` header. Values with fewer than four characters stay, because they would garble the text. This happens on the get host, so the content of a file there never reaches the controller.
 - Settings with an empty value, or with one that certbot could not read back, stop `get` at once. The message names the key, never the value.
 - Give them access to DNS records of the needed zones only.
 - If the controller is killed during a run, remove `<state>/credentials.*` by hand.
