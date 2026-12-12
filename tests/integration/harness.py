@@ -211,3 +211,55 @@ class AcmeCase(Case):
             (store / f"live/{name}/{part}.pem").symlink_to(f"../../archive/{name}/{part}1.pem")
         settings = (store / "renewal/app.conf").read_text()
         (store / f"renewal/{name}.conf").write_text(re.sub(r"/app\b", f"/{name}", settings))
+
+
+class RenewalCase(AcmeCase):
+    """A test that gives stored certificates an age, and makes the requests for one name fail.
+
+    The test puts a certificate with the wanted number of days left in the store,
+    in place of the one that certbot got.
+
+    The name "flaky" cannot be validated as long as the DNS provider refuses
+    example.net. It must not get a certificate from the ACME server before its test
+    ends: Pebble sometimes accepts a name again without a new validation, and the
+    request would then succeed.
+    """
+
+    pipelining = True
+    names = {"app": "app.example.com", "other": "other.example.com", "flaky": "flaky.example.net", "new": "new.example.net"}
+    # Comes before the other target host, and gets only the certificate "new".
+    first = "cert-get-put-test-first"
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        podman("exec", DNS, "touch", "/tmp/refuse-example.net")
+
+    def inventory(self):
+        inventory = super().inventory()
+        # The same container under a second name, so that the plays see two target hosts.
+        hosts = inventory["all"]["hosts"]
+        inventory["all"]["hosts"] = {self.first: {**hosts[self.target], "ansible_host": self.target}, **hosts}
+        return inventory
+
+    def entries(self, *names, windows=None):
+        result = []
+        for name in names or ("flaky", "app"):
+            entry = {"name": name, "names": [self.names[name]], "targets": [{
+                "hosts": [self.first if name == "new" else self.target],
+                "directories": [{"path": f"/etc/{name}"}],
+                "files": [
+                    {"content": "fullchain", "path": f"/etc/{name}/fullchain.pem"},
+                    {"content": "key", "path": f"/etc/{name}/key.pem"},
+                ],
+            }]}
+            if name in (windows or {}):
+                entry["renew_before_days"] = windows[name]
+            result.append(entry)
+        return {"cert_get_put_certificates": result}
+
+    def site(self, *arguments, **options):
+        return self.get(*arguments, playbook="site", **options)
+
+    def installed(self, name):
+        return self.inside("cat", f"/etc/{name}/fullchain.pem").stdout
