@@ -1,0 +1,10 @@
+---
+# One container definition, used by the one-off run (tasks/request.yml) and by
+# the quadlet (templates/cert-get-put.container.j2).
+cert_get_put_container_credentials: /run/cert_get_put/cloudflare.ini
+cert_get_put_container_volumes:
+  - "{{ cert_get_put_store }}:/etc/letsencrypt:z"
+  - "{{ cert_get_put_credentials_path }}:{{ cert_get_put_container_credentials }}:ro,z"
+cert_get_put_container_tmpfs:
+  - /var/lib/letsencrypt
+  - /var/log/letsencrypt

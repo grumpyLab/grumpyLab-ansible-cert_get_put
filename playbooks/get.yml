@@ -1,0 +1,6 @@
+---
+- name: Request or renew certificates
+  hosts: cert_get
+  gather_facts: false
+  roles:
+    - role: jdkelleher.cert_get_put.get

@@ -1,0 +1,33 @@
+---
+- name: Clear earlier failures so that systemd allows another start
+  ansible.builtin.command:
+    argv: [systemctl, reset-failed, "{{ item.name }}"]
+  become: true
+  changed_when: false
+  failed_when: false
+  loop: "{{ cert_get_put_plan.target.services }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Reload or restart the services
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}"
+    state: "{{ {'reload': 'reloaded', 'restart': 'restarted'}[item.action] }}"
+  become: true
+  loop: "{{ cert_get_put_plan.target.services }}"
+  loop_control:
+    label: "{{ item.action }} {{ item.name }}"
+
+- name: Give the services time to settle
+  ansible.builtin.wait_for:
+    timeout: "{{ cert_get_put_settle_seconds | int }}"
+  when: cert_get_put_plan.target.services | length > 0
+
+- name: Check that the services are running
+  ansible.builtin.command:
+    argv: [systemctl, is-active, "{{ item.name }}"]
+  become: true
+  changed_when: false
+  loop: "{{ cert_get_put_plan.target.services }}"
+  loop_control:
+    label: "{{ item.name }}"

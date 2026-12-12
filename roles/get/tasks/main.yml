@@ -1,0 +1,51 @@
+---
+- name: Choose the certificates that certbot supplies
+  ansible.builtin.set_fact:
+    cert_get_put_wanted: "{{ cert_get_put_selected | selectattr('source.type', 'equalto', 'certbot') }}"
+    cert_get_put_requests: []
+
+- name: Read the certificates already in the store
+  jdkelleher.cert_get_put.certificate_probe:
+    path: "{{ cert_get_put_store }}/live/{{ item.name }}/cert.pem"
+  become: "{{ cert_get_put_get_become }}"
+  loop: "{{ cert_get_put_wanted }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: cert_get_put_stored
+
+- name: Decide what to request
+  ansible.builtin.set_fact:
+    cert_get_put_requests: >-
+      {{ cert_get_put_requests + ([{'certificate': item.item, 'reasons': reasons}] if reasons else []) }}
+  vars:
+    reasons: >-
+      {{ (item.item | jdkelleher.cert_get_put.cert_due(item.certificates | join('\n')))
+         + (['it was forced'] if cert_get_put_force | bool else []) }}
+  loop: "{{ cert_get_put_stored.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: Report what is due
+  ansible.builtin.debug:
+    msg: >-
+      {{ cert_get_put_requests | map(attribute='certificate.name') | zip(
+           cert_get_put_requests | map(attribute='reasons') | map('join', ', '))
+         | map('join', ': ') | list or 'Nothing is due.' }}
+
+- name: Request the certificates that are due
+  when:
+    - cert_get_put_requests | length > 0
+    - not ansible_check_mode
+  ansible.builtin.include_tasks: request.yml
+
+- name: Report a change in check mode
+  ansible.builtin.debug:
+    msg: These certificates would be requested from the {{ cert_get_put_environment }} environment.
+  changed_when: true
+  when:
+    - cert_get_put_requests | length > 0
+    - ansible_check_mode
+
+- name: Install the renewal timer
+  ansible.builtin.include_tasks: timer.yml
+  when: cert_get_put_timer_enabled | bool

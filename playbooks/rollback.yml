@@ -1,0 +1,11 @@
+---
+- name: Restore the previous certificates
+  hosts: "{{ cert_get_put_hosts | default('all') }}"
+  gather_facts: false
+  serial: "{{ cert_get_put_serial | default(1) }}"
+  max_fail_percentage: 0
+  tasks:
+    - name: Roll back
+      ansible.builtin.include_role:
+        name: jdkelleher.cert_get_put.put
+        tasks_from: rollback

@@ -1,0 +1,11 @@
+---
+- name: Find the installs for this host
+  ansible.builtin.set_fact:
+    cert_get_put_plans: "{{ cert_get_put_selected | jdkelleher.cert_get_put.cert_for_host(inventory_hostname, group_names) }}"
+
+- name: Install each certificate
+  ansible.builtin.include_tasks: install.yml
+  loop: "{{ cert_get_put_plans }}"
+  loop_control:
+    loop_var: cert_get_put_plan
+    label: "{{ cert_get_put_plan.id }}"

@@ -1,0 +1,27 @@
+---
+# docs/technical-specification.md describes each setting.
+
+# The official certbot image with the Cloudflare DNS plugin, v5.11.0, pinned by
+# its multi-architecture digest.
+cert_get_put_image: docker.io/certbot/dns-cloudflare@sha256:34ff7178615b444b6b7d5fe5e69c760c15fa5eaf138a0e3931542c2bc28a5a54
+
+# Must be set to true: requesting a certificate accepts the CA's terms of service.
+cert_get_put_agree_tos: false
+# Optional contact address for the ACME account.
+cert_get_put_account_email: ""
+
+# The Cloudflare API token: either its value, for one-off runs, or the path of a
+# protected certbot credentials file that is already on the get host.
+cert_get_put_cloudflare_token: "{{ lookup('ansible.builtin.env', 'CERT_GET_PUT_CLOUDFLARE_TOKEN') }}"
+cert_get_put_cloudflare_credentials_file: ""
+cert_get_put_dns_propagation_seconds: 30
+
+# Request the selected certificates even when they are not due.
+cert_get_put_force: false
+
+# Scheduled renewal on the get host. Needs cert_get_put_cloudflare_credentials_file.
+cert_get_put_timer_enabled: false
+cert_get_put_timer_schedule: "*-*-* 03,15:00:00"
+
+cert_get_put_podman_extra_args: []
+cert_get_put_certbot_extra_args: []

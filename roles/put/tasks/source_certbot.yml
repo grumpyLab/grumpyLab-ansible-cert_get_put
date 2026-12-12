@@ -1,0 +1,16 @@
+---
+- name: Refuse a staging certificate unless allowed
+  ansible.builtin.assert:
+    that: cert_get_put_environment != 'staging' or cert_get_put_allow_staging | bool
+    fail_msg: >-
+      Clients do not trust staging certificates. Set cert_get_put_environment to production,
+      or set cert_get_put_allow_staging to true for a test host.
+    quiet: true
+
+- name: Read the files from the certbot store
+  ansible.builtin.include_tasks: read_files.yml
+  vars:
+    cert_get_put_read_host: "{{ cert_get_put_get_host }}"
+    cert_get_put_read_certificate: "{{ cert_get_put_store }}/live/{{ cert_get_put_plan.certificate.name }}/cert.pem"
+    cert_get_put_read_chain: "{{ cert_get_put_store }}/live/{{ cert_get_put_plan.certificate.name }}/chain.pem"
+    cert_get_put_read_key: "{{ cert_get_put_store }}/live/{{ cert_get_put_plan.certificate.name }}/privkey.pem"

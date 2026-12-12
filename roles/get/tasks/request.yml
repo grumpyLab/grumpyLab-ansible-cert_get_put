@@ -1,0 +1,74 @@
+---
+- name: Check the request settings
+  ansible.builtin.assert:
+    that:
+      - cert_get_put_agree_tos | bool
+      - cert_get_put_image is search('@sha256:[0-9a-f]{64}$')
+    fail_msg: >-
+      Set cert_get_put_agree_tos to true to accept the CA's terms of service, and pin
+      cert_get_put_image by digest.
+    quiet: true
+
+- name: Look for a usable Cloudflare token
+  ansible.builtin.set_fact:
+    cert_get_put_token_usable: >-
+      {{ cert_get_put_cloudflare_credentials_file | length > 0
+         or cert_get_put_cloudflare_token is match('^[A-Za-z0-9_-]+$') }}
+  no_log: true
+
+- name: Stop without a usable Cloudflare token
+  ansible.builtin.assert:
+    that: cert_get_put_token_usable | bool
+    fail_msg: >-
+      No usable Cloudflare token. Set CERT_GET_PUT_CLOUDFLARE_TOKEN in the environment of
+      ansible-playbook, or point cert_get_put_cloudflare_credentials_file at a file on the get host.
+    quiet: true
+
+- name: Create the store
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  become: "{{ cert_get_put_get_become }}"
+  loop:
+    - "{{ cert_get_put_state_dir }}"
+    - "{{ cert_get_put_store }}"
+
+- name: Request with temporary credentials
+  become: "{{ cert_get_put_get_become }}"
+  block:
+    - name: Create a private directory for the credentials
+      ansible.builtin.tempfile:
+        path: "{{ cert_get_put_state_dir }}"
+        state: directory
+        prefix: credentials.
+      register: cert_get_put_credentials_dir
+      changed_when: false
+      when: cert_get_put_cloudflare_credentials_file | length == 0
+
+    - name: Write the credentials
+      ansible.builtin.copy:
+        content: "dns_cloudflare_api_token = {{ cert_get_put_cloudflare_token }}\n"
+        dest: "{{ cert_get_put_credentials_dir.path }}/cloudflare.ini"
+        mode: "0600"
+      no_log: true
+      changed_when: false
+      when: cert_get_put_cloudflare_credentials_file | length == 0
+
+    - name: Run certbot for each certificate
+      ansible.builtin.include_tasks: certbot.yml
+      vars:
+        cert_get_put_credentials_path: >-
+          {{ cert_get_put_cloudflare_credentials_file
+             or cert_get_put_credentials_dir.path ~ '/cloudflare.ini' }}
+      loop: "{{ cert_get_put_requests }}"
+      loop_control:
+        loop_var: cert_get_put_request
+        label: "{{ cert_get_put_request.certificate.name }}"
+  always:
+    - name: Remove the temporary credentials
+      ansible.builtin.file:
+        path: "{{ cert_get_put_credentials_dir.path }}"
+        state: absent
+      changed_when: false
+      when: cert_get_put_credentials_dir.path is defined

@@ -1,0 +1,14 @@
+---
+- name: Restore the previous files
+  jdkelleher.cert_get_put.certificate_files:
+    state: rolled_back
+    backup_dir: "{{ cert_get_put_backup_dir }}/{{ cert_get_put_plan.id }}"
+    keep_first: true
+  become: true
+  register: cert_get_put_restored
+
+- name: Apply the previous certificate
+  ansible.builtin.include_tasks: services.yml
+  when:
+    - cert_get_put_restored is changed
+    - not ansible_check_mode

@@ -1,0 +1,12 @@
+---
+# docs/technical-specification.md describes each setting.
+
+# Refuse a certificate with fewer days left than this.
+cert_get_put_min_days: 1
+# Staging certificates are not trusted by clients, so installing one takes an
+# explicit choice.
+cert_get_put_allow_staging: false
+# Where each host keeps the files replaced by the last install.
+cert_get_put_backup_dir: /var/lib/cert_get_put/installed
+# Seconds to wait after a reload or restart before checking the service.
+cert_get_put_settle_seconds: 2

@@ -1,0 +1,10 @@
+---
+# One host at a time, stopping at the first failure, so that a bad certificate
+# cannot take down every host behind a service.
+- name: Install certificates
+  hosts: "{{ cert_get_put_hosts | default('all') }}"
+  gather_facts: false
+  serial: "{{ cert_get_put_serial | default(1) }}"
+  max_fail_percentage: 0
+  roles:
+    - role: jdkelleher.cert_get_put.put

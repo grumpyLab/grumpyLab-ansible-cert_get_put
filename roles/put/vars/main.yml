@@ -1,0 +1,6 @@
+---
+# The messages of the failed task in a rescue section. A loop keeps them per item.
+cert_get_put_error_text: >-
+  {{ ansible_failed_result.results | default([ansible_failed_result])
+     | selectattr('failed', 'defined') | selectattr('failed')
+     | map(attribute='msg', default='failed') | join('; ') }}

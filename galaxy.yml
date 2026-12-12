@@ -1,0 +1,34 @@
+---
+namespace: jdkelleher
+name: cert_get_put
+version: 0.1.0
+readme: README.md
+authors:
+  - jdkelleher (https://github.com/jdkelleher)
+description: Get certificates with certbot in a Podman container, and put them on hosts with Ansible.
+license_file: LICENSE
+tags:
+  - certificates
+  - letsencrypt
+  - certbot
+  - podman
+  - security
+dependencies: {}
+repository: https://github.com/jdkelleher/grumpyLab-cert_get_put
+documentation: https://github.com/jdkelleher/grumpyLab-cert_get_put/blob/main/README.md
+homepage: https://github.com/jdkelleher/grumpyLab-cert_get_put
+issues: https://github.com/jdkelleher/grumpyLab-cert_get_put/issues
+build_ignore:
+  - .ansible
+  - .claude
+  - .github
+  - .gitignore
+  - .gitleaks.toml
+  - .pre-commit-config.yaml
+  - .venv
+  - .yamllint
+  - build
+  - tests
+  - Makefile
+  - requirements-dev.txt
+  - requirements-dev.yml

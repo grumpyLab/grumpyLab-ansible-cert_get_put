@@ -1,0 +1,61 @@
+---
+# The token is only in the mounted file, never in these arguments. The output is
+# still kept out of the log and shown on failure with the token removed.
+- name: Run certbot
+  ansible.builtin.command:
+    argv: "{{ podman + volumes + tmpfs + cert_get_put_podman_extra_args + [cert_get_put_image] + certbot + names + account + cert_get_put_certbot_extra_args }}"
+  vars:
+    certificate: "{{ cert_get_put_request.certificate }}"
+    podman:
+      - podman
+      - run
+      - --rm
+      - --name=cert-get-put-{{ certificate.name }}
+      - --read-only
+      - --cap-drop=all
+      - --security-opt=no-new-privileges
+    volumes: "{{ cert_get_put_container_volumes | map('regex_replace', '^', '--volume=') }}"
+    tmpfs: "{{ cert_get_put_container_tmpfs | map('regex_replace', '^', '--tmpfs=') }}"
+    certbot:
+      - certonly
+      - --non-interactive
+      - --agree-tos
+      - --server={{ cert_get_put_acme_servers[cert_get_put_environment] }}
+      - --cert-name={{ certificate.name }}
+      - --key-type={{ certificate.key_type }}
+      - --renew-with-new-domains
+      - --force-renewal
+      - --dns-cloudflare
+      - --dns-cloudflare-credentials={{ cert_get_put_container_credentials }}
+      - --dns-cloudflare-propagation-seconds={{ cert_get_put_dns_propagation_seconds }}
+    names: "{{ certificate.names | map('regex_replace', '^', '--domain=') }}"
+    account: >-
+      {{ ['--email=' ~ cert_get_put_account_email] if cert_get_put_account_email
+         else ['--register-unsafely-without-email'] }}
+  register: cert_get_put_certbot
+  no_log: true
+  changed_when: true
+  failed_when: false
+
+- name: Stop when certbot failed
+  ansible.builtin.fail:
+    msg: "{{ output if not cert_get_put_cloudflare_token else output | replace(cert_get_put_cloudflare_token, '(token removed)') }}"
+  vars:
+    output: >-
+      {{ cert_get_put_request.certificate.name }}: certbot failed.
+      {{ cert_get_put_certbot.stdout | default('') }}
+      {{ cert_get_put_certbot.stderr | default(cert_get_put_certbot.msg | default('')) }}
+  when: cert_get_put_certbot.rc | default(1) != 0
+
+- name: Read the new certificate
+  jdkelleher.cert_get_put.certificate_probe:
+    path: "{{ cert_get_put_store }}/live/{{ cert_get_put_request.certificate.name }}/cert.pem"
+  register: cert_get_put_obtained
+
+- name: Check that the new certificate is what the list asks for
+  ansible.builtin.assert:
+    that: remaining | length == 0
+    fail_msg: "{{ cert_get_put_request.certificate.name }}: still due after certbot ran: {{ remaining | join(', ') }}"
+    quiet: true
+  vars:
+    remaining: "{{ cert_get_put_request.certificate | jdkelleher.cert_get_put.cert_due(cert_get_put_obtained.certificates | join('\n')) }}"

@@ -1,0 +1,6 @@
+---
+- name: Check certificate expiry
+  hosts: "{{ cert_get_put_hosts | default('all') }}"
+  gather_facts: false
+  roles:
+    - role: jdkelleher.cert_get_put.check

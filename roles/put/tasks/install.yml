@@ -1,0 +1,30 @@
+---
+# A source file sets cert_get_put_certificate_pem, cert_get_put_chain_pem and
+# cert_get_put_key_pem; nothing after it depends on where they came from.
+- name: Get the certificate from its source
+  ansible.builtin.include_tasks: "source_{{ cert_get_put_plan.certificate.source.type }}.yml"
+
+- name: Validate the certificate, its key and its chain
+  ansible.builtin.set_fact:
+    cert_get_put_bundle: >-
+      {{ cert_get_put_plan.certificate | jdkelleher.cert_get_put.cert_bundle(
+           cert_get_put_certificate_pem, cert_get_put_chain_pem, cert_get_put_key_pem,
+           min_days=cert_get_put_min_days | int) }}
+  no_log: true
+
+- name: Stop when the certificate is not usable
+  ansible.builtin.fail:
+    msg: "{{ cert_get_put_plan.id }}: nothing was changed. {{ cert_get_put_problems | join('; ') }}"
+  vars:
+    cert_get_put_problems: "{{ cert_get_put_bundle.problems }}"
+  when: cert_get_put_problems | length > 0
+
+- name: Install the certificate
+  ansible.builtin.include_tasks: "method_{{ cert_get_put_plan.target.method }}.yml"
+
+- name: Forget the key
+  ansible.builtin.set_fact:
+    cert_get_put_bundle: {}
+    cert_get_put_certificate_pem: ""
+    cert_get_put_chain_pem: ""
+    cert_get_put_key_pem: ""

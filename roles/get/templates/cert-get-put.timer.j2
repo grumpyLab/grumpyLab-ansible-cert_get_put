@@ -1,0 +1,11 @@
+# Managed by Ansible (jdkelleher.cert_get_put).
+[Unit]
+Description=Renew certificates with certbot on a schedule
+
+[Timer]
+OnCalendar={{ cert_get_put_timer_schedule }}
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

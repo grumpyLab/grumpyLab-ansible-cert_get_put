@@ -1,0 +1,6 @@
+---
+- name: Get the certificates
+  ansible.builtin.import_playbook: jdkelleher.cert_get_put.get
+
+- name: Put the certificates
+  ansible.builtin.import_playbook: jdkelleher.cert_get_put.put

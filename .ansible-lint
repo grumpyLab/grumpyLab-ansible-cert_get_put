@@ -1,0 +1,17 @@
+---
+# ansible-lint configuration (run via `make ansible-lint`).
+profile: production
+offline: true
+exclude_paths:
+  - .ansible/
+  - .claude/
+  - .github/
+  - .venv/
+  - build/
+  - tests/
+skip_list:
+  # The settings are shared by every role, so they carry the collection's
+  # prefix (cert_get_put_) and not the role's.
+  - var-naming[no-role-prefix]
+supported_ansible_also:
+  - "2.22.0"
