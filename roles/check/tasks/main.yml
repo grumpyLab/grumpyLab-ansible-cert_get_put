@@ -41,8 +41,18 @@
   loop_control:
     label: "{{ item.certificate }}"
 
-- name: Fail when a certificate needs attention
-  ansible.builtin.assert:
-    that: cert_get_put_report | selectattr('problem') | length == 0
-    fail_msg: "{{ cert_get_put_report | selectattr('problem') | map(attribute='certificate') | unique | join(', ') }}: see the report above."
-    success_msg: Every certificate has at least {{ cert_get_put_check_days }} days left.
+- name: Remember the problems
+  ansible.builtin.set_fact:
+    cert_get_put_failures: "{{ cert_get_put_failures | default([]) + problems }}"
+  vars:
+    problems: >-
+      {{ cert_get_put_report | selectattr('problem') | map(attribute='certificate')
+         | zip(cert_get_put_report | selectattr('problem') | map(attribute='where'),
+               cert_get_put_report | selectattr('problem') | map(attribute='problem'))
+         | map('join', ': ') | list }}
+  when: problems | length > 0
+
+- name: Finish
+  ansible.builtin.include_role:
+    name: grumpylab.cert_get_put.common
+    tasks_from: finish

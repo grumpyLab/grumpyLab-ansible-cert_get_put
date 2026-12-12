@@ -22,6 +22,11 @@ ANSIBLE_ENVIRONMENT = {
     "ANSIBLE_CONFIG": str(ROOT / "tests/ansible.cfg"),
 }
 TARGET_IMAGE = "localhost/cert-get-put-test-target"
+NETWORK = "cert-get-put-test"
+ACME, DNS = "cert-get-put-test-acme", "cert-get-put-test-dns"
+# Pebble, the ACME server made for testing clients.
+ACME_IMAGE = "ghcr.io/letsencrypt/pebble@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef"
+PYTHON_IMAGE = "docker.io/library/python@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d"
 # Not a real token: the fake Cloudflare API accepts exactly this text.
 TOKEN = "test-token-for-the-fake-api-only"
 
@@ -114,3 +119,44 @@ class Case(unittest.TestCase):
             self.assertNotIn(secret, result.output)
         self.assertEqual(result.returncode == 0, ok, result.output[-6000:])
         return result
+
+
+class AcmeCase(Case):
+    """A test that requests certificates, from a local ACME server and a fake Cloudflare API.
+
+    Every container is on an internal Podman network, which has no route out, so
+    the test cannot reach a real certificate authority or DNS provider.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.start_target()
+        remove(ACME, DNS)
+        podman("network", "rm", "--force", NETWORK)
+        cls.addClassCleanup(clean_up, "network", "rm", "--force", NETWORK)
+        cls.addClassCleanup(clean_up, "rm", "--force", "--time=0", "--ignore", ACME, DNS)
+        podman("network", "create", "--internal", NETWORK)
+        podman("run", "--detach", "--name", ACME, "--network", NETWORK, "--env", "PEBBLE_VA_ALWAYS_VALID=1",
+               "--env", "PEBBLE_VA_NOSLEEP=1", "--env", "PEBBLE_WFE_NONCEREJECT=0", ACME_IMAGE)
+        podman("run", "--detach", "--name", DNS, "--network", NETWORK, "--env", f"FAKE_TOKEN={TOKEN}",
+               "--volume", f"{ROOT / 'tests/integration/services'}:/srv:ro,z", PYTHON_IMAGE,
+               "python", "/srv/fake_cloudflare.py")
+        time.sleep(2)
+        cls.state = cls.work / "state"
+        cls.settings = {
+            "cert_get_put_environment": "custom",
+            "cert_get_put_acme_server": f"https://{ACME}:14000/dir",
+            "cert_get_put_state_dir": str(cls.state),
+            "cert_get_put_get_become": False,
+            "cert_get_put_agree_tos": True,
+            "cert_get_put_dns_propagation_seconds": 1,
+            "cert_get_put_podman_extra_args": [
+                f"--network={NETWORK}", f"--env=CLOUDFLARE_BASE_URL=http://{DNS}:8080",
+            ],
+            # Without a profile Pebble picks one at random, and one of them lasts six days.
+            "cert_get_put_certbot_extra_args": ["--no-verify-ssl", "--required-profile=default"],
+        }
+
+    def get(self, *arguments, ok=True, token=TOKEN, playbook="get", **settings):
+        return self.play(playbook, *arguments, ok=ok, environment={"CERT_GET_PUT_CLOUDFLARE_TOKEN": token}, **settings)

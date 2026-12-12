@@ -9,7 +9,9 @@ import os
 import urllib.parse
 
 TOKEN = os.environ["FAKE_TOKEN"]
-ZONE = {"id": "zone1", "name": "example.com"}
+ZONES = [{"id": "zone1", "name": "example.com"}, {"id": "zone2", "name": "example.net"}]
+# While this file exists, the API does not know the second zone: its names cannot be validated.
+REFUSE = "/tmp/refuse-example.net"
 RECORDS = {}
 
 
@@ -34,9 +36,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         query = {key: values[0] for key, values in urllib.parse.parse_qs(url.query).items()}
         parts = url.path.strip("/").split("/")
         page = int(query.get("page", "1"))
+        zones = ZONES[:1] if os.path.exists(REFUSE) else ZONES
         if parts == ["zones"]:
-            return self.answer([ZONE] if query.get("name") == ZONE["name"] and page == 1 else [])
-        if parts[:3] != ["zones", ZONE["id"], "dns_records"]:
+            return self.answer([zone for zone in zones if query.get("name") == zone["name"] and page == 1])
+        if parts[:3] not in [["zones", zone["id"], "dns_records"] for zone in zones]:
             return self.answer(None, 404, [{"code": 7003, "message": "No route"}])
         if self.command == "POST":
             record = {**body, "id": f"record{len(RECORDS) + 1}"}

@@ -1,6 +1,36 @@
 ---
+# The daily run. A certificate that fails does not stop the others: the failures
+# are kept until every host is done, and the last plays report them.
 - name: Get the certificates
   ansible.builtin.import_playbook: grumpylab.cert_get_put.get
+  vars:
+    cert_get_put_defer_failures: true
 
 - name: Put the certificates
   ansible.builtin.import_playbook: grumpylab.cert_get_put.put
+  vars:
+    cert_get_put_defer_failures: true
+
+- name: Check the certificates
+  ansible.builtin.import_playbook: grumpylab.cert_get_put.check
+  vars:
+    cert_get_put_defer_failures: true
+
+# Two plays, because cert_get_put_hosts may leave out the get host.
+- name: Report the certificates that were not obtained
+  hosts: cert_get
+  gather_facts: false
+  tasks:
+    - name: Finish
+      ansible.builtin.include_role:
+        name: grumpylab.cert_get_put.common
+        tasks_from: finish
+
+- name: Report the problems on the other hosts
+  hosts: "{{ cert_get_put_hosts | default('all') }}"
+  gather_facts: false
+  tasks:
+    - name: Finish
+      ansible.builtin.include_role:
+        name: grumpylab.cert_get_put.common
+        tasks_from: finish

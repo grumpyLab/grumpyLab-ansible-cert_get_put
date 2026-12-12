@@ -2,7 +2,7 @@
 - name: Choose the certificates that certbot supplies
   ansible.builtin.set_fact:
     cert_get_put_wanted: "{{ cert_get_put_selected | selectattr('source.type', 'equalto', 'certbot') }}"
-    cert_get_put_requests: []
+    cert_get_put_decisions: []
 
 - name: Read the certificates already in the store
   grumpylab.cert_get_put.certificate_probe:
@@ -15,15 +15,24 @@
 
 - name: Decide what to request
   ansible.builtin.set_fact:
-    cert_get_put_requests: >-
-      {{ cert_get_put_requests + ([{'certificate': item.item, 'reasons': reasons}] if reasons else []) }}
-  vars:
-    reasons: >-
-      {{ (item.item | grumpylab.cert_get_put.cert_due(item.certificates | join('\n')))
-         + (['it was forced'] if cert_get_put_force | bool else []) }}
+    cert_get_put_decisions: >-
+      {{ cert_get_put_decisions + [{'certificate': item.item} | combine(item.item
+           | grumpylab.cert_get_put.cert_decide(item.certificates | join('\n'), cert_get_put_force | bool))] }}
   loop: "{{ cert_get_put_stored.results }}"
   loop_control:
     label: "{{ item.item.name }}"
+
+- name: Separate what to request from what never settles
+  ansible.builtin.set_fact:
+    cert_get_put_requests: "{{ cert_get_put_decisions | selectattr('reasons') }}"
+    cert_get_put_failures: "{{ cert_get_put_failures | default([]) + (cert_get_put_decisions | selectattr('problem') | map(attribute='problem')) }}"
+
+- name: Report a renewal window that no certificate can satisfy
+  ansible.builtin.debug:
+    msg: "PROBLEM: {{ item.problem }}"
+  loop: "{{ cert_get_put_decisions | selectattr('problem') }}"
+  loop_control:
+    label: "{{ item.certificate.name }}"
 
 - name: Report what is due
   ansible.builtin.debug:
@@ -49,3 +58,8 @@
 - name: Install the renewal timer
   ansible.builtin.include_tasks: timer.yml
   when: cert_get_put_timer_enabled | bool
+
+- name: Finish
+  ansible.builtin.include_role:
+    name: grumpylab.cert_get_put.common
+    tasks_from: finish

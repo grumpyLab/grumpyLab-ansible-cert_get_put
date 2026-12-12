@@ -5,6 +5,8 @@ cert_get_put_container_credentials: /run/cert_get_put/cloudflare.ini
 cert_get_put_container_volumes:
   - "{{ cert_get_put_store }}:/etc/letsencrypt:z"
   - "{{ cert_get_put_credentials_path }}:{{ cert_get_put_container_credentials }}:ro,z"
+# What the timer runs: the code that decides, and the renewal windows.
+cert_get_put_timer_dir: "{{ cert_get_put_state_dir }}/timer"
 cert_get_put_container_tmpfs:
   - /var/lib/letsencrypt
   - /var/log/letsencrypt

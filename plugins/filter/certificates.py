@@ -27,8 +27,10 @@ class FilterModule:
     def filters(self):
         return {
             "cert_normalize": _filter(certificates.normalize),
+            "cert_renewal_windows": _filter(certificates.renewal_windows),
             "cert_for_host": _filter(certificates.for_host),
-            "cert_due": _filter(certificates.due),
+            "cert_decide": _filter(certificates.decide),
+            "cert_assess": _filter(certificates.assess),
             "cert_bundle": _filter(certificates.bundle),
             "cert_install_files": _filter(certificates.install_files),
             "cert_path": _filter(certificates.certificate_path),

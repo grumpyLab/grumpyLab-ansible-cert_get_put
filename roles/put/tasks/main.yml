@@ -9,3 +9,8 @@
   loop_control:
     loop_var: cert_get_put_plan
     label: "{{ cert_get_put_plan.id }}"
+
+- name: Finish
+  ansible.builtin.include_role:
+    name: grumpylab.cert_get_put.common
+    tasks_from: finish

@@ -34,11 +34,12 @@
          else ['--register-unsafely-without-email'] }}
   register: cert_get_put_certbot
   no_log: true
-  changed_when: true
+  changed_when: cert_get_put_certbot.rc | default(1) == 0
   failed_when: false
 
-- name: Stop when certbot failed
-  ansible.builtin.fail:
+# The other certificates go on: the role, or the playbook, fails at its end.
+- name: Report that certbot failed
+  ansible.builtin.debug:
     msg: "{{ output if not cert_get_put_cloudflare_token else output | replace(cert_get_put_cloudflare_token, '(token removed)') }}"
   vars:
     output: >-
@@ -47,15 +48,23 @@
       {{ cert_get_put_certbot.stderr | default(cert_get_put_certbot.msg | default('')) }}
   when: cert_get_put_certbot.rc | default(1) != 0
 
-- name: Read the new certificate
+- name: Read the certificate that is now in the store
   grumpylab.cert_get_put.certificate_probe:
     path: "{{ cert_get_put_store }}/live/{{ cert_get_put_request.certificate.name }}/cert.pem"
   register: cert_get_put_obtained
 
-- name: Check that the new certificate is what the list asks for
-  ansible.builtin.assert:
-    that: remaining | length == 0
-    fail_msg: "{{ cert_get_put_request.certificate.name }}: still due after certbot ran: {{ remaining | join(', ') }}"
-    quiet: true
+- name: Judge the result
+  ansible.builtin.set_fact:
+    cert_get_put_failures: "{{ cert_get_put_failures | default([]) + ([result.failure] if result.failure else []) }}"
+    cert_get_put_warnings: "{{ cert_get_put_warnings | default([]) + ([result.warning] if result.warning else []) }}"
+    cert_get_put_outcome: "{{ result }}"
   vars:
-    remaining: "{{ cert_get_put_request.certificate | grumpylab.cert_get_put.cert_due(cert_get_put_obtained.certificates | join('\n')) }}"
+    result: >-
+      {{ cert_get_put_request.certificate | grumpylab.cert_get_put.cert_assess(
+           cert_get_put_obtained.certificates | join('\n'), cert_get_put_check_days | int,
+           cert_get_put_certbot.rc | default(1) == 0, cert_get_put_force | bool) }}
+
+- name: Report the result
+  ansible.builtin.debug:
+    msg: "{{ 'PROBLEM: ' ~ cert_get_put_outcome.failure if cert_get_put_outcome.failure else 'WARNING: ' ~ cert_get_put_outcome.warning }}"
+  when: (cert_get_put_outcome.failure ~ cert_get_put_outcome.warning) | length > 0

@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Certificate list and X.509 logic, run on the Ansible controller.
 
+The renewal timer also runs this file, inside the certbot container, so it needs
+nothing but the standard library and cryptography.
+
 The list format is defined in docs/data-specification.md. Error texts from this
 file are shown to people, so they never include file contents or key material.
 """
@@ -39,11 +42,11 @@ DAY = timedelta(days=1)
 
 
 class CertificateListError(ValueError):
-    """The certificate list is not valid."""
+    """The certificate list, or a setting that goes with it, is not valid."""
 
-    def __init__(self, problems):
+    def __init__(self, problems, title="The certificate list is not valid"):
         self.problems = problems
-        super().__init__("The certificate list is not valid:\n- " + "\n- ".join(problems))
+        super().__init__(f"{title}:\n- " + "\n- ".join(problems))
 
 
 # --- The list -----------------------------------------------------------------
@@ -259,6 +262,44 @@ def normalize(certificates, inventory=None):
     return result
 
 
+def _days_setting(value, name, low, problems):
+    """Read a collection-wide number of days; -e name=value on the command line gives text."""
+    text = str(value).strip()
+    if isinstance(value, (bool, float)) or not re.fullmatch("[0-9]{1,4}", text) or int(text) < low:
+        problems.append(f"{name} must be a whole number of days, {low} or more, not '{value}'")
+        return None
+    return int(text)
+
+
+def renewal_windows(certificates, renew_before_days, alert_days):
+    """Give every certbot entry of a normalized list its renewal window.
+
+    The alert threshold must be lower than each window. Otherwise a certificate
+    would be reported before its first renewal was even tried.
+    """
+    problems = []
+    common = _days_setting(renew_before_days, "cert_get_put_renew_before_days", 1, problems)
+    alert = _days_setting(alert_days, "cert_get_put_check_days", 0, problems)
+    if problems:
+        raise CertificateListError(problems, "The renewal settings are not valid")
+    result = []
+    for entry in certificates:
+        if entry["source"]["type"] == "certbot":
+            own = entry["renew_before_days"]
+            window = own or common
+            if alert >= window:
+                origin = "its renew_before_days" if own else "cert_get_put_renew_before_days"
+                problems.append(
+                    f"{entry['name']}: the alert threshold cert_get_put_check_days ({alert}) "
+                    f"must be lower than {origin} ({window})"
+                )
+            entry = {**entry, "renew_before_days": window}
+        result.append(entry)
+    if problems:
+        raise CertificateListError(problems, "The renewal settings are not valid")
+    return result
+
+
 def for_host(certificates, host, groups):
     """Return one install plan per target of a normalized list that covers this host."""
     membership = {host, "all", *groups}
@@ -346,6 +387,20 @@ def describe(pem, now=None):
     }
 
 
+def _ends_within(certificate, days, now):
+    """The one comparison behind both the renewal window and the alert threshold."""
+    return certificate.not_valid_after_utc - now <= days * DAY
+
+
+def expiring(entry, pem, now=None):
+    """Return the reason to renew this certificate because of its age, in a list that may be empty."""
+    leaf = _load(pem)[0]
+    moment = _now(now)
+    if _ends_within(leaf, entry["renew_before_days"], moment):
+        return [f"{_days_left(leaf, moment)} days are left"]
+    return []
+
+
 def due(entry, pem, now=None):
     """Return the reasons to request this certificate now; an empty list means nothing to do."""
     certificates = _load(pem)
@@ -357,19 +412,70 @@ def due(entry, pem, now=None):
         reasons.append("the names changed")
     if _key_type(leaf.public_key()) != entry["key_type"]:
         reasons.append("the key type changed")
-    lifetime = leaf.not_valid_after_utc - leaf.not_valid_before_utc
-    before = lifetime / 3
-    if entry.get("renew_before_days"):
-        before = entry["renew_before_days"] * DAY
-        if before >= lifetime:
-            # Every run would request a new certificate and use up the CA's rate limit.
-            raise ValueError(
-                f"{entry['name']}: renew_before_days ({entry['renew_before_days']}) is not shorter than "
-                f"the certificate's lifetime ({lifetime.days} days)"
-            )
-    if leaf.not_valid_after_utc - _now(now) < before:
-        reasons.append(f"{_days_left(leaf, _now(now))} days are left")
-    return reasons
+    return reasons + expiring(entry, pem, now)
+
+
+def window_problem(entry, pem):
+    """Say why this certificate is always, or almost always, in its renewal window, or return an empty text.
+
+    A daily run would request such a certificate every time, and use up the CA's
+    rate limit. A day of margin also covers a CA that dates certificates back by
+    an hour. The lifetime is the CA's choice, so only an issued certificate shows it.
+    """
+    certificates = _load(pem)
+    if not certificates:
+        return ""
+    lifetime = certificates[0].not_valid_after_utc - certificates[0].not_valid_before_utc
+    if (entry["renew_before_days"] + 1) * DAY < lifetime:
+        return ""
+    return (
+        f"{entry['name']}: the renewal window ({entry['renew_before_days']} days) must be more than a day "
+        f"shorter than the certificate's lifetime ({lifetime / DAY:.1f} days), so this certificate is not renewed. Lower the window; or, if the CA "
+        "now issues longer certificates, request one with cert_get_put_force."
+    )
+
+
+def decide(entry, pem, force=False, now=None):
+    """Return whether to request a certificate: the reasons to, or the problem that forbids it."""
+    if force:
+        return {"reasons": due(entry, pem, now) + ["it was forced"], "problem": ""}
+    problem = window_problem(entry, pem)
+    return {"reasons": [] if problem else due(entry, pem, now), "problem": problem}
+
+
+def assess(entry, pem, alert_days, succeeded, force=False, now=None):
+    """Judge one request by the certificate that is in the store after it.
+
+    Returns {"failure": text, "warning": text}; both are empty when all is well.
+    A failed renewal is only a warning while the old certificate is still usable
+    and has more days left than the alert threshold.
+    """
+    moment = _now(now)
+    result = {"failure": "", "warning": ""}
+    if succeeded:
+        result["failure"] = window_problem(entry, pem)
+        remaining = [] if result["failure"] else due(entry, pem, moment)
+        if remaining:
+            result["failure"] = f"{entry['name']}: still due after certbot ran: {', '.join(remaining)}"
+        return result
+
+    certificates = _load(pem)
+    text = f"{entry['name']}: the request failed"
+    if not certificates:
+        result["failure"] = f"{text}, and there is no certificate"
+        return result
+    leaf = certificates[0]
+    left = f"{_days_left(leaf, moment)} days are left"
+    available = _subject_names(leaf)
+    if not all(_covers(available, name) for name in entry["names"]) or _key_type(leaf.public_key()) != entry["key_type"]:
+        result["failure"] = f"{text}, and the certificate in the store is not what the list asks for"
+    elif _ends_within(leaf, alert_days, moment):
+        result["failure"] = f"{text}, and only {left} (the alert threshold is {alert_days} days)"
+    elif force:
+        result["failure"] = f"{text}, and it was forced; the old certificate stays, with {left}"
+    else:
+        result["warning"] = f"{text}; the old certificate stays, {left}, and the next run tries again"
+    return result
 
 
 def bundle(entry, certificate_pem, chain_pem, key_pem, min_days=1, now=None):
@@ -439,7 +545,7 @@ def install_files(files, contents):
     return result
 
 
-def expiry_report(plans, installed, served, min_days, now=None):
+def expiry_report(plans, installed, served, alert_days, now=None):
     """Combine the probes of the check role into one row per certificate and place."""
     rows = []
 
@@ -451,8 +557,8 @@ def expiry_report(plans, installed, served, min_days, now=None):
             found = describe("\n".join(probe["certificates"]), now)
             if not found:
                 problem = "no certificate found"
-            elif found["days_left"] < min_days:
-                problem = f"less than {min_days} days left"
+            elif _ends_within(_load("\n".join(probe["certificates"]))[0], alert_days, _now(now)):
+                problem = f"no more than {alert_days} days left"
             else:
                 problem = None
         rows.append({
