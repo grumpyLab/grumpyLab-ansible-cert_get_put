@@ -2,7 +2,7 @@
 - name: Require a source host
   ansible.builtin.assert:
     that: cert_get_put_read_host | length > 0
-    fail_msg: "{{ cert_get_put_plan.certificate.name }}: add one host to the inventory group cert_get, or set source.host."
+    fail_msg: "{{ cert_get_put_plan.certificate.name }}: add one host to the inventory group cert_get, or set source.host or cert_get_put_pickup_host."
     quiet: true
 
 # The key goes from the source host to the controller's memory and from there to
@@ -12,7 +12,7 @@
     src: "{{ item }}"
   loop: "{{ [cert_get_put_read_certificate, cert_get_put_read_key] + ([cert_get_put_read_chain] if cert_get_put_read_chain else []) }}"
   delegate_to: "{{ cert_get_put_read_host }}"
-  become: "{{ cert_get_put_get_become }}"
+  become: "{{ cert_get_put_pickup_become }}"
   register: cert_get_put_read
   no_log: true
   failed_when: false

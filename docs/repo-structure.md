@@ -19,7 +19,7 @@ The repository root is the root of the Ansible collection.
 | `plugins/plugin_utils/certificates.py` | List and X.509 logic, on the controller and in the timer's container |
 | `plugins/filter/` | Filters that expose that logic to the roles |
 | `plugins/modules/` | What runs on a host: `certificate_files` and `certificate_probe` |
-| `examples/` | A complete inventory and list, and systemd units for the daily run; used by the tests |
+| `examples/` | A complete inventory and list, and systemd units for two scheduled jobs; used by the tests |
 | `tests/unit/` | Logic, without containers |
 | `tests/integration/` | Playbooks against local containers |
 | `docs/` | Specifications, runbook, decisions, backlog |

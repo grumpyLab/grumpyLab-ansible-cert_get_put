@@ -27,6 +27,22 @@
     - cert_get_put_rejection | length == 0
     - cert_get_put_problems | length > 0
 
+- name: Look at the certificate that it would replace
+  grumpylab.cert_get_put.certificate_probe:
+    path: "{{ cert_get_put_plan.target | grumpylab.cert_get_put.cert_path }}"
+  become: true
+  register: cert_get_put_replaced
+  when:
+    - cert_get_put_rejection | length == 0
+    - cert_get_put_plan.certificate.source.type == 'certbot'
+
+- name: Reject a certificate that is worse than the installed one
+  ansible.builtin.set_fact:
+    cert_get_put_rejection: >-
+      {{ cert_get_put_plan.certificate | grumpylab.cert_get_put.cert_downgrade(
+           cert_get_put_certificate_pem, cert_get_put_replaced.certificates | join('\n'), cert_get_put_check_days | int) }}
+  when: cert_get_put_replaced is not skipped
+
 # Nothing was changed yet, so the other certificates and hosts can go on.
 - name: Remember the rejected certificate
   ansible.builtin.set_fact:

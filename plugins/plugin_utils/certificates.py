@@ -387,6 +387,14 @@ def describe(pem, now=None):
     }
 
 
+def _fits(entry, certificate):
+    """Whether a certificate has the key type of an entry and covers all of its names."""
+    available = _subject_names(certificate)
+    return _key_type(certificate.public_key()) == entry["key_type"] and all(
+        _covers(available, name) for name in entry["names"]
+    )
+
+
 def _ends_within(certificate, days, now):
     """The one comparison behind both the renewal window and the alert threshold."""
     return certificate.not_valid_after_utc - now <= days * DAY
@@ -466,8 +474,7 @@ def assess(entry, pem, alert_days, succeeded, force=False, now=None):
         return result
     leaf = certificates[0]
     left = f"{_days_left(leaf, moment)} days are left"
-    available = _subject_names(leaf)
-    if not all(_covers(available, name) for name in entry["names"]) or _key_type(leaf.public_key()) != entry["key_type"]:
+    if not _fits(entry, leaf):
         result["failure"] = f"{text}, and the certificate in the store is not what the list asks for"
     elif _ends_within(leaf, alert_days, moment):
         result["failure"] = f"{text}, and only {left} (the alert threshold is {alert_days} days)"
@@ -532,6 +539,25 @@ def bundle(entry, certificate_pem, chain_pem, key_pem, min_days=1, now=None):
         "combined": _pem([leaf, *chain]) + key_text,
     }
     return result
+
+
+def downgrade(entry, pem, installed, alert_days, now=None):
+    """Say why the installed certificate is better than this one, or return an empty text.
+
+    A store that is out of date, such as an old copy, must not bring back a
+    certificate that is about to end. A healthy one from certbot always has more
+    days left than the alert threshold, so a real replacement passes.
+    """
+    moment = _now(now)
+    new, old = _load(pem)[0], (_load(installed) or [None])[0]
+    if old is None or not _ends_within(new, alert_days, moment) or old.not_valid_after_utc <= new.not_valid_after_utc:
+        return ""
+    if not _fits(entry, old):
+        return ""
+    return (
+        f"the store has an older certificate, with {_days_left(new, moment)} days left, "
+        f"than the installed one, with {_days_left(old, moment)}; is the store up to date?"
+    )
 
 
 def install_files(files, contents):

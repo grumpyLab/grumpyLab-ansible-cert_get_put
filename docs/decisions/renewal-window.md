@@ -10,7 +10,7 @@
 
 - The renewal window is a number of days before the end: 21 by default, for the whole list or per certificate. It replaces "a third of the lifetime".
 - A failed renewal is an error only when no more days are left than the alert threshold, 14 by default. Until then it is a warning.
-- A daily batch job does all the work. Nothing stays resident.
+- Daily batch jobs do all the work. Nothing stays resident.
 
 ## Why
 

@@ -16,7 +16,7 @@ export ANSIBLE_COLLECTIONS_PATH := $(COLLECTIONS)
 export ANSIBLE_CONFIG := $(WORKDIR)/tests/ansible.cfg
 export PYTHONDONTWRITEBYTECODE := 1
 
-PLAYBOOKS := get put site check rollback
+PLAYBOOKS := get put check put_and_check site rollback
 
 .PHONY: help venv collection yaml-lint ansible-lint ansible-syntax test-unit test-integration secret-scan check clean
 

@@ -32,7 +32,7 @@ The list is checked before anything else happens. Unknown keys are errors, every
 | `certificate` | yes | PEM file with the certificate; may hold the chain after it |
 | `private_key` | yes | Unencrypted PEM key |
 | `chain` | no | PEM file with the issuing certificates, nearest first |
-| `host` | no | Inventory host that has the files; default: the get host |
+| `host` | no | Inventory host that has the files; default: `cert_get_put_pickup_host` |
 
 ## Target
 

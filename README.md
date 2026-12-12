@@ -14,7 +14,7 @@ Get certificates with certbot in a Podman container, and put them on hosts with 
 - **Put** validates each certificate, installs it, reloads the service only when something changed, and restores the previous files if the service fails.
 - **Check** reports the days left on every installed and served certificate.
 
-One daily run does all three. A renewal that fails is only a warning while enough days are left, and never stops the other certificates. [Choose the numbers](docs/runbook.md#choose-the-numbers) to fit your certificates.
+Run them as scheduled jobs, by hand, or from a program that builds machines: the [usage guide](docs/usage.md) explains the options. A renewal that fails is only a warning while enough days are left, and never stops the other certificates. [Choose the numbers](docs/runbook.md#choose-the-numbers) to fit your certificates.
 
 The project is the Ansible collection `grumpylab.cert_get_put`. (Collection names cannot contain capitals or hyphens, so the collection is named differently from the repository.)
 
@@ -76,9 +76,9 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
    ansible-playbook -i inventory.yml grumpylab.cert_get_put.site -e cert_get_put_environment=production
    ```
 
-   Once production works, set `cert_get_put_environment: production` next to the list, and [run `site` every day](docs/runbook.md#renew-every-day).
+   Once production works, set `cert_get_put_environment: production` next to the list, and [schedule it](docs/usage.md#two-scheduled-jobs-recommended).
 
-[`examples/`](examples/) holds a complete inventory and list with three kinds of entry: a web site on two hosts, a service that reads its key through its group, and a certificate from another CA. It also has a systemd service and timer for the daily run.
+[`examples/`](examples/) holds a complete inventory and list with three kinds of entry: a web site on two hosts, a service that reads its key through its group, and a certificate from another CA. It also has systemd units for two scheduled jobs: `get` by day, and `put` with `check` by night.
 
 ## Playbooks
 
@@ -86,7 +86,8 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 |---|---|
 | `grumpylab.cert_get_put.get` | Requests or renews what is due |
 | `grumpylab.cert_get_put.put` | Installs on the target hosts, one host at a time |
-| `grumpylab.cert_get_put.site` | The daily run: get, put and check, in that order |
+| `grumpylab.cert_get_put.put_and_check` | Installs, then checks: the second of two scheduled jobs |
+| `grumpylab.cert_get_put.site` | All three in one run |
 | `grumpylab.cert_get_put.check` | Reports expiry, and fails at the alert threshold |
 | `grumpylab.cert_get_put.rollback` | Restores the previous files |
 
@@ -99,12 +100,13 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 
 ## Documentation
 
-1. [Architecture specification](docs/architecture-specification.md): goals, principles and boundaries
-2. [Technical specification](docs/technical-specification.md): settings, behavior, secrets and tests
-3. [Data specification](docs/data-specification.md): the certificate list
-4. [Repository structure](docs/repo-structure.md): where things go
-5. [Runbook](docs/runbook.md): get, put, renew, schedule, roll back
-6. [Decisions](docs/decisions/README.md) and [backlog](docs/backlog.md)
+1. [Usage guide](docs/usage.md): the ways to run it, and how to choose
+2. [Architecture specification](docs/architecture-specification.md): goals, principles and boundaries
+3. [Technical specification](docs/technical-specification.md): settings, behavior, secrets and tests
+4. [Data specification](docs/data-specification.md): the certificate list
+5. [Repository structure](docs/repo-structure.md): where things go
+6. [Runbook](docs/runbook.md): get, put, renew, schedule, roll back
+7. [Decisions](docs/decisions/README.md) and [backlog](docs/backlog.md)
 
 Working rules for contributors and agents are in [`AGENTS.md`](AGENTS.md). Validate every change with `make check`.
 

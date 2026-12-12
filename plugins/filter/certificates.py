@@ -32,6 +32,7 @@ class FilterModule:
             "cert_decide": _filter(certificates.decide),
             "cert_assess": _filter(certificates.assess),
             "cert_bundle": _filter(certificates.bundle),
+            "cert_downgrade": _filter(certificates.downgrade),
             "cert_install_files": _filter(certificates.install_files),
             "cert_path": _filter(certificates.certificate_path),
             "cert_describe": _filter(certificates.describe),

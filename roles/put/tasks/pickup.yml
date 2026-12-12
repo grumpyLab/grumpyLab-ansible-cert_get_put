@@ -1,0 +1,50 @@
+---
+# A mistake here concerns every certificate from certbot, so it stops at once.
+- name: Refuse staging certificates unless allowed
+  ansible.builtin.assert:
+    that: cert_get_put_environment != 'staging' or cert_get_put_allow_staging | bool
+    fail_msg: >-
+      Clients do not trust staging certificates. Set cert_get_put_environment to production,
+      or set cert_get_put_allow_staging to true for a test host.
+    quiet: true
+
+- name: Check the pickup settings
+  ansible.builtin.assert:
+    that:
+      - cert_get_put_pickup_host in groups['all'] + ['localhost']
+      - cert_get_put_pickup_dir is match('/')
+    fail_msg: >-
+      put does not know where to pick up certificates. Add one host to the inventory group cert_get, or
+      set cert_get_put_pickup_host to a host of the inventory; cert_get_put_pickup_dir must be an absolute path.
+    quiet: true
+
+- name: Look at the store
+  ansible.builtin.stat:
+    path: "{{ cert_get_put_pickup_store }}"
+    get_checksum: false
+  delegate_to: "{{ cert_get_put_pickup_host }}"
+  become: "{{ cert_get_put_pickup_become }}"
+  register: cert_get_put_pickup_stat
+  failed_when: false
+
+- name: Stop without a readable store
+  ansible.builtin.assert:
+    that:
+      - cert_get_put_pickup_stat.stat.isdir | default(false)
+      - cert_get_put_pickup_stat.stat.executable | default(false)
+    fail_msg: >-
+      There is no readable store at {{ cert_get_put_pickup_store }} on {{ cert_get_put_pickup_host }}.
+      Has get run for this environment? See cert_get_put_pickup_host and cert_get_put_pickup_dir.
+    quiet: true
+
+- name: Stop when every user can open the store
+  ansible.builtin.assert:
+    that: not (cert_get_put_pickup_stat.stat.roth or cert_get_put_pickup_stat.stat.woth or cert_get_put_pickup_stat.stat.xoth)
+    fail_msg: >-
+      {{ cert_get_put_pickup_store }} on {{ cert_get_put_pickup_host }} is open to every user, and holds private keys.
+      Give it the mode 0700, and replace the keys if somebody may have read them.
+    quiet: true
+
+- name: Show where the certificates come from
+  ansible.builtin.debug:
+    msg: "Picking up certificates from {{ cert_get_put_pickup_store }} on {{ cert_get_put_pickup_host }}."

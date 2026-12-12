@@ -1,0 +1,10 @@
+[Unit]
+Description=Install and check certificates every night
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=30min
+# Without Persistent=true, so that a missed run does not restart services by day.
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,16 @@
+# Job 2 of 2, by night: install what changed, which may restart services, and
+# check every certificate. It needs no token.
+[Unit]
+Description=Install and check certificates
+Wants=network-online.target
+After=network-online.target
+# A failed run means that a certificate needs attention. Name a unit of your own
+# here that tells you about it.
+#OnFailure=notify@%n.service
+
+[Service]
+Type=oneshot
+User=ansible
+WorkingDirectory=/srv/ansible
+ExecStart=/usr/bin/ansible-playbook -i inventory.yml grumpylab.cert_get_put.put_and_check
+TimeoutStartSec=2h

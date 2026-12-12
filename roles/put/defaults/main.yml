@@ -1,6 +1,18 @@
 ---
 # docs/technical-specification.md describes each setting.
 
+# Where put picks up what certbot got: a host, and the directory that holds one
+# store per environment. The defaults are where get leaves it. Set them only when
+# the store was copied, or is mounted elsewhere.
+cert_get_put_pickup_host: "{{ cert_get_put_get_host }}"
+cert_get_put_pickup_dir: "{{ cert_get_put_state_dir }}"
+# Whether reading the files on the source host needs root.
+cert_get_put_pickup_become: "{{ cert_get_put_get_become }}"
+
+# Write the files, but leave the services alone. The install stays pending, and the
+# next run without this setting applies it. For a service that is not set up yet.
+cert_get_put_files_only: false
+
 # Refuse a certificate with fewer days left than this.
 cert_get_put_min_days: 1
 # Staging certificates are not trusted by clients, so installing one takes an

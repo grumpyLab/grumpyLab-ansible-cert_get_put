@@ -3,6 +3,10 @@
   ansible.builtin.set_fact:
     cert_get_put_plans: "{{ cert_get_put_selected | grumpylab.cert_get_put.cert_for_host(inventory_hostname, group_names) }}"
 
+- name: Check the place where put picks up certificates
+  ansible.builtin.include_tasks: pickup.yml
+  when: cert_get_put_plans | selectattr('certificate.source.type', 'equalto', 'certbot') | length > 0
+
 - name: Install each certificate
   ansible.builtin.include_tasks: install.yml
   loop: "{{ cert_get_put_plans }}"

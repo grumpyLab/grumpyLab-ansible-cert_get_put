@@ -12,7 +12,6 @@ again without a new validation, and the request would then succeed.
 
 import json
 import pathlib
-import re
 import shlex
 import sys
 import unittest
@@ -20,7 +19,6 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from harness import DNS, TOKEN, AcmeCase, podman  # noqa: E402
-from certs import Authority  # noqa: E402
 
 NAMES = {"app": "app.example.com", "other": "other.example.com", "flaky": "flaky.example.net", "new": "new.example.net"}
 # Comes before the other target host, and gets only the certificate "new".
@@ -33,11 +31,12 @@ class RenewalTest(AcmeCase):
     name = "renewal"
     target = "cert-get-put-test-renewal"
     timer_on_target = False
+    pipelining = True
+    names = NAMES
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.authority = Authority()
         podman("exec", DNS, "touch", "/tmp/refuse-example.net")
 
     def inventory(self):
@@ -68,33 +67,8 @@ class RenewalTest(AcmeCase):
     def site(self, *arguments, **options):
         return self.get(*arguments, playbook="site", **options)
 
-    def stored(self, name):
-        return (self.state / f"custom/live/{name}/fullchain.pem").read_text()
-
     def installed(self, name):
         return self.inside("cat", f"/etc/{name}/fullchain.pem").stdout
-
-    def leave(self, **days_left):
-        """Give stored certificates this many days, and return their text."""
-        for name, days in days_left.items():
-            if not (self.state / f"custom/live/{name}").exists():
-                self.plant(name)
-            certificate, chain, key = self.authority.issue([NAMES[name]], days=90, age=90 - days)
-            type(self).secrets = self.secrets | {key.splitlines()[1]}
-            for part, text in (("cert", certificate), ("chain", chain), ("fullchain", certificate + chain), ("privkey", key)):
-                (self.state / f"custom/live/{name}/{part}.pem").resolve().write_text(text)
-        return {name: self.stored(name) for name in days_left}
-
-    def plant(self, name):
-        """Make certbot know a certificate that it never requested, by the example of "app"."""
-        store = self.state / "custom"
-        for kind in ("archive", "live"):
-            (store / kind / name).mkdir(mode=0o700)
-        for part in ("cert", "chain", "fullchain", "privkey"):
-            (store / f"archive/{name}/{part}1.pem").touch(mode=0o600)
-            (store / f"live/{name}/{part}.pem").symlink_to(f"../../archive/{name}/{part}1.pem")
-        settings = (store / "renewal/app.conf").read_text()
-        (store / f"renewal/{name}.conf").write_text(re.sub(r"/app\b", f"/{name}", settings))
 
     def test_01_obtained_installed_and_settled(self):
         self.site(**self.entries("app", "other"))

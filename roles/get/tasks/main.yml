@@ -4,6 +4,45 @@
     cert_get_put_wanted: "{{ cert_get_put_selected | selectattr('source.type', 'equalto', 'certbot') }}"
     cert_get_put_decisions: []
 
+- name: Look at the protection of the store
+  ansible.builtin.stat:
+    path: "{{ cert_get_put_store }}"
+    get_checksum: false
+  become: "{{ cert_get_put_get_become }}"
+  register: cert_get_put_store_stat
+
+- name: Stop when every user can open the store
+  ansible.builtin.assert:
+    that: not (cert_get_put_store_stat.stat.roth or cert_get_put_store_stat.stat.woth or cert_get_put_store_stat.stat.xoth)
+    fail_msg: >-
+      {{ cert_get_put_store }} on {{ inventory_hostname }} is open to every user, and holds private keys.
+      Give it the mode 0700, and replace the keys if somebody may have read them.
+    quiet: true
+  when: cert_get_put_store_stat.stat.exists
+
+- name: Look at the protection of the keys
+  ansible.builtin.stat:
+    path: "{{ cert_get_put_store }}/live/{{ item.name }}/privkey.pem"
+    follow: true
+    get_checksum: false
+  become: "{{ cert_get_put_get_become }}"
+  loop: "{{ cert_get_put_wanted }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: cert_get_put_stored_keys
+
+- name: Report a key that every user can open
+  ansible.builtin.set_fact:
+    cert_get_put_failures: >-
+      {{ cert_get_put_failures | default([]) + [item.item.name ~ ': ' ~ item.stat.path ~ ' on ' ~ inventory_hostname
+         ~ ' is open to every user. Give it the mode 0600, and replace the key if somebody may have read it'] }}
+  loop: "{{ cert_get_put_stored_keys.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when:
+    - item.stat.exists
+    - item.stat.roth or item.stat.woth or item.stat.xoth
+
 - name: Read the certificates already in the store
   grumpylab.cert_get_put.certificate_probe:
     path: "{{ cert_get_put_store }}/live/{{ item.name }}/cert.pem"
