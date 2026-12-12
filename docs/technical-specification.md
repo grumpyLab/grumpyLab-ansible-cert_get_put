@@ -176,7 +176,7 @@ Both are registered in `plugins/plugin_utils/certificates.py`, which also checks
 
 ## Validation
 
-`make check` **MUST** pass before a change is merged, and runs the same in GitHub Actions.
+`make check` **MUST** pass before a change is merged. GitHub Actions runs the same gates, with a runner for each file of integration tests. Its job `check` passes only if all of them succeeded.
 
 | Gate | Covers |
 |---|---|

@@ -9,9 +9,29 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  # The list comes from the files, so that a new test file cannot be forgotten.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    outputs:
+      files: ${{ steps.list.outputs.files }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: List the integration test files
+        id: list
+        run: |
+          files=$(make --silent list-integration | jq --raw-input --slurp --compact-output 'split("\n") | map(select(. != ""))')
+          echo "$files"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+
+  static:
+    name: lint, unit tests, secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,5 +47,46 @@ jobs:
       - name: Install gitleaks
         uses: ./.github/actions/gitleaks
 
-      - name: Run every validation gate
-        run: make check
+      - name: Run every gate that needs no container
+        run: make check-static
+
+  # A runner for each file: the tests share container names.
+  integration:
+    name: ${{ matrix.file }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.plan.outputs.files) }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Run the integration tests of one file
+        env:
+          TEST_FILE: ${{ matrix.file }}
+        run: make test-integration INTEGRATION="$TEST_FILE"
+
+  # The required check. GitHub counts a skipped one as passed, so this job always
+  # runs, and accepts nothing but success from every other job.
+  check:
+    if: always()
+    needs: [plan, static, integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require that every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq --raw-output 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq --exit-status 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
