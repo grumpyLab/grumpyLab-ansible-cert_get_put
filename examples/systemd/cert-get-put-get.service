@@ -1,7 +1,7 @@
-# The daily run on the Ansible controller: get, put and check. Adjust the user and
-# the paths. docs/runbook.md explains the rest.
+# Job 1 of 2, by day: renew what is due. It touches no service. Adjust the user
+# and the paths. docs/usage.md explains both jobs.
 [Unit]
-Description=Renew, install and check certificates
+Description=Renew certificates
 Wants=network-online.target
 After=network-online.target
 # A failed run means that a certificate needs attention. Name a unit of your own
@@ -16,5 +16,5 @@ WorkingDirectory=/srv/ansible
 # Without that setting, put CERT_GET_PUT_CLOUDFLARE_TOKEN=<token> in a file that
 # only root can read.
 #EnvironmentFile=/etc/cert_get_put/controller.env
-ExecStart=/usr/bin/ansible-playbook -i inventory.yml grumpylab.cert_get_put.site
+ExecStart=/usr/bin/ansible-playbook -i inventory.yml grumpylab.cert_get_put.get
 TimeoutStartSec=2h

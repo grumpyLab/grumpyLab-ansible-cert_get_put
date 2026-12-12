@@ -28,6 +28,7 @@
 - name: Reload the services and check them
   when:
     - cert_get_put_installed.pending
+    - not cert_get_put_files_only | bool
     - not ansible_check_mode
   block:
     - name: Apply the new certificate

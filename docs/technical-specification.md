@@ -22,7 +22,7 @@ The certificate list is `cert_get_put_certificates`. Set these next to it, for e
 | `cert_get_put_defer_failures` | `false` | For a playbook of your own: roles keep the failures of single certificates, and the tasks `finish` of the role `common` report them later |
 | `cert_get_put_environment` | `staging` | `staging`, `production`, or `custom` |
 | `cert_get_put_acme_server` | | ACME directory URL for `custom` |
-| `cert_get_put_state_dir` | `/var/lib/cert_get_put` | The store, on the get host |
+| `cert_get_put_state_dir` | `/var/lib/cert_get_put` | Where `get` leaves certificates and keys, on the get host: one store per environment. [Choose it on purpose](./usage.md#the-path-of-a-key). |
 | `cert_get_put_get_become` | `true` | Use root on the source host. `false` runs Podman rootless, with a state directory the user owns. |
 
 The get host is the one host in the inventory group `cert_get`.
@@ -46,6 +46,10 @@ The get host is the one host in the inventory group `cert_get`.
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `cert_get_put_pickup_host` | the get host | The inventory host where `put` picks up what certbot got |
+| `cert_get_put_pickup_dir` | `cert_get_put_state_dir` | The directory there, with the same layout: `<dir>/<environment>/live/<name>/` |
+| `cert_get_put_pickup_become` | `cert_get_put_get_become` | Use root to read the files on the source host |
+| `cert_get_put_files_only` | `false` | Write the files, but leave the services alone. The install stays pending, and the next run without this setting applies it. |
 | `cert_get_put_min_days` | `1` | Refuse to install a certificate with fewer days left. Keep it at or below the alert threshold. |
 | `cert_get_put_allow_staging` | `false` | Allow staging certificates on targets |
 | `cert_get_put_backup_dir` | `/var/lib/cert_get_put/installed` | Previous files, on each target |
@@ -73,7 +77,9 @@ Both are compared with the exact time left, not with whole days.
 | `put` rejects a certificate before it changes anything | The run fails, after the other certificates and hosts |
 | A service does not accept a certificate | It is rolled back, and the run stops there: no further host is touched |
 
-A failed request never touches the certificate in the store or on a target. `get`, `put` and `check` each report at their end. `site` reports at the very end, so that a failed request keeps nothing else from being installed and checked.
+A failed request never touches the certificate in the store or on a target. `get`, `put` and `check` each report at their end. `put_and_check` and `site` report at the very end, so that one problem keeps nothing else from being installed and checked.
+
+When `get` and `put` are separate jobs, the exit code of each is enough to alert on: see [which job tells you what](./usage.md#which-job-tells-you-what).
 
 Certbot's reason for a failure cannot be judged reliably, so a token that the DNS provider rejects counts as a failed request, not as a wrong setting.
 
@@ -101,13 +107,17 @@ It runs `renew_due.py` in the certbot image. That script decides with the same c
 
 ## Put
 
-For each certificate that covers the host:
+`put` first checks the place where it picks up certificates from certbot. A store that is missing, unreadable or open to every user stops it at once, with the host and the path. A single certificate that is missing, or whose key is open to every user, is rejected, and the others go on. `get` makes the same check of its store.
+
+Then, for each certificate that covers the host:
 
 1. Read the files from the source.
-2. Validate, and reject the certificate if a file is missing or a check fails: the key matches the certificate, the names are covered, the dates are right, the key type is as listed, and each chain certificate signs the one before it. Whether clients trust the root is not checked.
+2. Validate, and reject the certificate if a file is missing or a check fails: the key matches the certificate, the names are covered, the dates are right, the key type is as listed, and each chain certificate signs the one before it. Whether clients trust the root is not checked. A certificate from certbot is also rejected when it is at or below the alert threshold and the installed one lasts longer: the store is then out of date.
 3. Save the current files, then write the new ones. Each file is replaced in one step, and has its owner and mode before it has its name. If nothing differs, nothing is written.
 4. Reload or restart the services. Check that each is active, and with `tls_check` that it presents the new certificate.
 5. If step 4 fails, restore the previous files, apply them to the services, and fail with the reason.
+
+`put` may run during a renewal. Certbot writes each new certificate as a complete, numbered set in `archive/<name>/`, and only then moves its links in `live/<name>/`, one at a time. `put` follows the link of the certificate once and reads the rest of that set, so it gets the old certificate or the new one, never a mixture. Only a very first request can be read half-written; validation then rejects it, and the next run installs it. A store copied without links is read as it is. Whoever supplies the source `files` should replace its files quickly; validation rejects a mixture.
 
 An install is *pending* from step 3 until step 4 succeeds. A run that was interrupted in between is finished by the next one, even though the files no longer differ. The saved files are always the last ones that the services accepted.
 
@@ -132,10 +142,15 @@ The token **MUST NOT** appear in a process argument, a log, the image or this re
 |---|---|---|
 | Get host: `<state>/<environment>/archive/<name>/privkey*.pem` | `0600`, in a `0700` directory | Until removed; certbot keeps older versions |
 | Get host: `<state>/<environment>/accounts/` (the ACME account key) | `0600` files in the same `0700` directory | Until removed |
+| Pickup host, if it is not the get host: `<pickup dir>/<environment>/` | Closed to other users | As long as the copy or mount exists |
 | Controller: memory | | During `put` |
 | Controller and target: Ansible's temporary files | `0600`, in `0700` directories | One task; with `pipelining = True` there are none |
 | Target: the path in the list | As listed; never open to every user | Until replaced |
 | Target: `<backup dir>/<id>/previous/` | `0600`, in a `0700` directory | Until the next install |
+
+The [usage guide](./usage.md#the-path-of-a-key) shows which setting controls each place.
+
+`put` does not need the ACME account key, but it is in the same directory on the get host. A copy made for `put` **SHOULD** leave out `accounts/`.
 
 Keys are never written to a file of their own on the controller. Turn on `pipelining` in `ansible.cfg`.
 
@@ -157,7 +172,7 @@ Both are registered in `plugins/plugin_utils/certificates.py`, which also checks
 | `test-integration` | The playbooks, against local containers |
 | `secret-scan` | Git history and staged files |
 
-The integration tests contact no CA and no DNS provider. Get runs the pinned certbot image on a Podman network without a route out, against [Pebble](https://github.com/letsencrypt/pebble) (an ACME server for tests) and a fake Cloudflare API. Put runs against a Debian 13 container with systemd. To test renewal, a certificate of a chosen age takes the place of the one in the store, and the timer's generated command runs on that store. The first run downloads images, Python packages and one Ansible collection.
+The integration tests contact no CA and no DNS provider. Get runs the pinned certbot image on a Podman network without a route out, against [Pebble](https://github.com/letsencrypt/pebble) (an ACME server for tests) and a fake Cloudflare API. Put runs against a Debian 13 container with systemd. To test renewal, a certificate of a chosen age takes the place of the one in the store, and the timer's generated command runs on that store. `get` runs without root on the machine that runs the tests, which is Linux in GitHub Actions and may be macOS elsewhere. The first run downloads images, Python packages and one Ansible collection.
 
 Every integration run also checks that no key and no token appears in the output at `-vvv`.
 

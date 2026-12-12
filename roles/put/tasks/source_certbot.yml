@@ -1,16 +1,60 @@
 ---
-- name: Refuse a staging certificate unless allowed
-  ansible.builtin.assert:
-    that: cert_get_put_environment != 'staging' or cert_get_put_allow_staging | bool
-    fail_msg: >-
-      Clients do not trust staging certificates. Set cert_get_put_environment to production,
-      or set cert_get_put_allow_staging to true for a test host.
-    quiet: true
+# A renewal may be running. Certbot first writes a complete set with a new number
+# (archive/<name>/cert2.pem, privkey2.pem, ...), and then moves its links in
+# live/<name>/ one by one. Following a single link and taking the rest of that set
+# therefore never mixes two certificates.
+- name: Wait while certbot replaces its link
+  ansible.builtin.wait_for:
+    path: "{{ cert_get_put_pickup_store }}/live/{{ cert_get_put_plan.certificate.name }}/cert.pem"
+    timeout: 2
+  delegate_to: "{{ cert_get_put_pickup_host }}"
+  become: "{{ cert_get_put_pickup_become }}"
+  register: cert_get_put_link_wait
+  failed_when: false
+
+- name: Find the current certificate in the store
+  ansible.builtin.stat:
+    path: "{{ cert_get_put_pickup_store }}/live/{{ cert_get_put_plan.certificate.name }}/cert.pem"
+    get_checksum: false
+  delegate_to: "{{ cert_get_put_pickup_host }}"
+  become: "{{ cert_get_put_pickup_become }}"
+  register: cert_get_put_link
+  failed_when: false
+
+# A copy without links has only the files in live/.
+- name: Choose the set to read
+  ansible.builtin.set_fact:
+    cert_get_put_set: >-
+      {{ {'directory': source | dirname, 'number': source | basename | regex_replace('[^0-9]', '')}
+         if source is search('/cert[0-9]+[.]pem$')
+         else {'directory': cert_get_put_pickup_store ~ '/live/' ~ cert_get_put_plan.certificate.name, 'number': ''} }}
+  vars:
+    source: "{{ cert_get_put_link.stat.lnk_source | default('') }}"
+
+- name: Look at the protection of the key
+  ansible.builtin.stat:
+    path: "{{ cert_get_put_set.directory }}/privkey{{ cert_get_put_set.number }}.pem"
+    follow: true
+    get_checksum: false
+  delegate_to: "{{ cert_get_put_pickup_host }}"
+  become: "{{ cert_get_put_pickup_become }}"
+  register: cert_get_put_key_stat
+  failed_when: false
+
+- name: Reject a key that every user can open
+  ansible.builtin.set_fact:
+    cert_get_put_rejection: >-
+      {{ cert_get_put_set.directory }}/privkey{{ cert_get_put_set.number }}.pem on {{ cert_get_put_pickup_host }} is open
+      to every user. Give it the mode 0600, and replace the key if somebody may have read it
+  when:
+    - cert_get_put_key_stat.stat.exists | default(false)
+    - cert_get_put_key_stat.stat.roth or cert_get_put_key_stat.stat.woth or cert_get_put_key_stat.stat.xoth
 
 - name: Read the files from the certbot store
   ansible.builtin.include_tasks: read_files.yml
   vars:
-    cert_get_put_read_host: "{{ cert_get_put_get_host }}"
-    cert_get_put_read_certificate: "{{ cert_get_put_store }}/live/{{ cert_get_put_plan.certificate.name }}/cert.pem"
-    cert_get_put_read_chain: "{{ cert_get_put_store }}/live/{{ cert_get_put_plan.certificate.name }}/chain.pem"
-    cert_get_put_read_key: "{{ cert_get_put_store }}/live/{{ cert_get_put_plan.certificate.name }}/privkey.pem"
+    cert_get_put_read_host: "{{ cert_get_put_pickup_host }}"
+    cert_get_put_read_certificate: "{{ cert_get_put_set.directory }}/cert{{ cert_get_put_set.number }}.pem"
+    cert_get_put_read_chain: "{{ cert_get_put_set.directory }}/chain{{ cert_get_put_set.number }}.pem"
+    cert_get_put_read_key: "{{ cert_get_put_set.directory }}/privkey{{ cert_get_put_set.number }}.pem"
+  when: cert_get_put_rejection | length == 0

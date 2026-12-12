@@ -4,7 +4,9 @@
 
 import copy
 import pathlib
+import re
 import sys
+import textwrap
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -60,6 +62,20 @@ class ListTest(unittest.TestCase):
         self.assertEqual(
             [plan["id"] for plan in logic.for_host(result, "web01.example.com", ["web"])], ["www", "intranet"]
         )
+
+    def test_documents_name_real_playbooks_and_valid_lists(self):
+        playbooks = {path.stem for path in (ROOT / "playbooks").glob("*.yml")}
+        checked = 0
+        for path in [ROOT / "README.md", *(ROOT / "docs").glob("*.md"), *(ROOT / "examples/systemd").iterdir()]:
+            text = path.read_text()
+            for name in re.findall(r"(?:ansible-playbook|import_playbook:)[^\n`|]*? ?grumpylab\.cert_get_put\.(\w+)", text):
+                self.assertIn(name, playbooks, path)
+            for indent, block in re.findall(r"^( *)```yaml\n(.*?)^ *```", text, re.S | re.M):
+                data = yaml.safe_load(textwrap.dedent(block))
+                if isinstance(data, dict) and "cert_get_put_certificates" in data:
+                    logic.renewal_windows(logic.normalize(data["cert_get_put_certificates"]), 21, 14)
+                    checked += 1
+        self.assertGreaterEqual(checked, 4)
 
     def test_empty_list(self):
         self.assertEqual(logic.normalize([]), [])
@@ -284,6 +300,26 @@ class AssessTest(unittest.TestCase):
     def test_successful_request_that_cannot_settle(self):
         self.assertIn("more than a day shorter", self.assess(succeeded=True, days=20)["failure"])
         self.assertIn("still due after certbot ran: the names changed", self.assess(succeeded=True, names=["x.example.com"])["failure"])
+
+
+class DowngradeTest(unittest.TestCase):
+    """An old copy of the store must not replace a better certificate."""
+
+    def check(self, new, installed, alert=14):
+        listed = logic.normalize([entry()])[0]
+        return logic.downgrade(listed, CA.issue(["www.example.com"], age=90 - new)[0], installed, alert)
+
+    def test_decision(self):
+        healthy = CA.issue(["www.example.com"], age=10)[0]
+        self.assertIn("older certificate, with 10 days left, than the installed one, with 80", self.check(10, healthy))
+        self.assertEqual(self.check(20, healthy), "")
+        self.assertIn("older", self.check(20, healthy, alert=21))
+        self.assertEqual(self.check(10, CA.issue(["www.example.com"], age=85)[0]), "")
+        self.assertEqual(self.check(10, ""), "")
+
+    def test_installed_certificate_that_does_not_fit_is_replaced(self):
+        self.assertEqual(self.check(10, CA.issue(["old.example.com"])[0]), "")
+        self.assertEqual(self.check(10, CA.issue(["www.example.com"], kind="rsa")[0]), "")
 
 
 class BundleTest(unittest.TestCase):

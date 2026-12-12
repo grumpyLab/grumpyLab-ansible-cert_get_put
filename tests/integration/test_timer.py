@@ -80,11 +80,13 @@ class TimerTest(Case):
     def test_07_example_units_for_the_controller(self):
         """systemd accepts the example. The stand-in for ansible-playbook never runs."""
         self.inside("install", "-m", "0755", "/bin/true", "/usr/bin/ansible-playbook")
-        for unit in ("cert-get-put-site.service", "cert-get-put-site.timer"):
+        units = sorted(path.name for path in (ROOT / "examples/systemd").iterdir())
+        self.assertEqual(len(units), 4)
+        for unit in units:
             podman("cp", ROOT / "examples/systemd" / unit, f"{self.target}:/etc/systemd/system/{unit}")
-        result = self.inside("systemd-analyze", "verify", "/etc/systemd/system/cert-get-put-site.timer",
-                             "/etc/systemd/system/cert-get-put-site.service")
-        self.assertNotIn("cert-get-put-site", result.stdout + result.stderr)
+        result = self.inside("systemd-analyze", "verify", *(f"/etc/systemd/system/{unit}" for unit in units))
+        for unit in units:
+            self.assertNotIn(unit, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

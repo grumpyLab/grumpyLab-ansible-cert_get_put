@@ -32,35 +32,40 @@ Commands assume an inventory with the certificate list, as in [`examples/`](../e
    ansible-playbook -i inventory.yml grumpylab.cert_get_put.put -e cert_get_put_environment=production
    ```
 
-5. Configure the service to use the installed paths. On the very first install, a service that does not use TLS yet fails its `tls_check`, and the files are removed again. Leave `tls_check` out, install, configure the service, then add it.
+5. If the service does not use these files yet, it cannot pass its check, and `put` would remove the files again. Add `-e cert_get_put_files_only=true` to the first `put`, configure the service to use the files, and run `put` once more without it.
 6. Run `unset CERT_GET_PUT_CLOUDFLARE_TOKEN`.
 
-A second run of either playbook must report `changed=0`. Then [renew every day](#renew-every-day).
+A second run of either playbook must report `changed=0`. Then [schedule both](#schedule-the-two-jobs).
 
-## Renew every day
+## Schedule the two jobs
 
-Run `site` once a day. It renews what is due, installs what changed, and checks every certificate:
+The [usage guide](./usage.md) compares the ways to run unattended. The recommended one is two jobs on the Ansible controller, each once a day:
 
 ```bash
-ansible-playbook -i inventory.yml grumpylab.cert_get_put.site
+ansible-playbook -i inventory.yml grumpylab.cert_get_put.get
+ansible-playbook -i inventory.yml grumpylab.cert_get_put.put_and_check
 ```
 
-On most days nothing is due, and it reports `changed=0`. The same command by hand is always safe, also next to a schedule.
+The first renews what is due and touches no service. The second installs what changed, which may restart services, and checks every certificate. On most days nothing is due, and both report `changed=0`.
 
-Any scheduler on the Ansible controller will do, if it can tell you about a non-zero exit code: that means a certificate needs attention. Do not let two runs overlap. For systemd, [`examples/systemd/`](../examples/systemd/) has a service and a timer:
+Any scheduler will do, if it can [alert on a non-zero exit code](./usage.md#turn-a-failed-run-into-an-alert). For systemd, [`examples/systemd/`](../examples/systemd/) has a service and a timer for each job:
 
-1. Copy both files to `/etc/systemd/system/`, and adjust the user, the paths and `OnFailure=`.
-2. Supply the token without a prompt: either a [credentials file on the get host](#let-the-get-host-renew-on-its-own) (step 1 there, and `cert_get_put_cloudflare_credentials_file`), or an `EnvironmentFile=` that only root can read.
-3. Try it, then turn it on:
+1. Copy the four files to `/etc/systemd/system/`, and adjust the user, the paths, the times and `OnFailure=`.
+2. Supply the token to the first job without a prompt: either a [credentials file on the get host](#let-the-get-host-renew-on-its-own) (step 1 there, and `cert_get_put_cloudflare_credentials_file`), or an `EnvironmentFile=` that only root can read.
+3. Try both, then turn them on:
 
    ```bash
    systemctl daemon-reload
-   systemctl start cert-get-put-site.service
-   journalctl -u cert-get-put-site.service
-   systemctl enable --now cert-get-put-site.timer
+   systemctl start cert-get-put-get.service cert-get-put-put.service
+   journalctl -u cert-get-put-get.service -u cert-get-put-put.service
+   systemctl enable --now cert-get-put-get.timer cert-get-put-put.timer
    ```
 
-Warnings (`WARNING: www: the request failed …`) do not fail the run. Look for them in the log now and then.
+For a single job, schedule `grumpylab.cert_get_put.site` in place of both.
+
+Warnings (`WARNING: www: the request failed …`) do not fail a run. Look for them in the log now and then.
+
+A target host that does not answer stops `put` before the hosts after it. Leave out a host that is switched off for longer, for example with `--limit 'all:!web02.example.com'`.
 
 ## Choose the numbers
 
@@ -101,7 +106,7 @@ To give one certificate more time, set `renew_before_days` in its entry. After a
 
 ## Let the get host renew on its own
 
-This optional timer on the get host **only fetches**. It puts renewed certificates in the store; nothing reaches a service until `put` or `site` runs. The daily `site` run does not need it. It helps when the controller is not always on: the store is then up to date when the controller returns.
+This optional timer on the get host **only fetches**. It puts renewed certificates in the store; nothing reaches a service until `put` runs. It can take the place of the first scheduled job; the second is still needed.
 
 1. On the get host, create the credentials file as root. Type the token at the prompt, so that it stays out of the shell history:
 
@@ -117,6 +122,23 @@ This optional timer on the get host **only fetches**. It puts renewed certificat
 It follows the same window and threshold as `get`. The service fails only at the threshold, so watch for a failed `cert-get-put.service`.
 
 To turn it off, set `cert_get_put_timer_enabled: false`, run `systemctl disable --now cert-get-put.timer`, and remove `/etc/containers/systemd/cert-get-put.container`, `/etc/systemd/system/cert-get-put.timer` and `<state>/timer/`.
+
+## Move the store to another get host
+
+Do this when a get host is replaced, or when certificates that were requested on a workstation get a permanent home. The store moves as a whole, with the CA account, so nothing is requested again.
+
+1. Stop everything that runs `get` on the old host, the timer included.
+2. Copy the store. The links and modes must survive, and the files must belong to the user that runs Podman on the new host, here root:
+
+   ```bash
+   COPYFILE_DISABLE=1 tar -C /home/operator/certificates -cf - production \
+     | ssh podman01.example.com "sudo sh -c 'install -d -m 0700 /var/lib/cert_get_put && tar -C /var/lib/cert_get_put --no-same-owner -xpf -'"
+   ```
+
+   `COPYFILE_DISABLE=1` matters only on macOS.
+3. Put the new host in the group `cert_get`. Set `cert_get_put_state_dir` and `cert_get_put_get_become` for it, or remove them to use the defaults.
+4. Run `get`. It must say `Nothing is due.`, or name only certificates that are in their renewal window.
+5. Remove the old store, with its keys.
 
 ## Roll back
 
@@ -161,5 +183,8 @@ Remove the entry from the list. Then remove by hand what stays behind:
 | `must be more than a day shorter` | The CA issues certificates too short for this window, so it is not renewed. Lower the window. |
 | `still due after certbot ran` | The CA issued something other than the list asks for. Do not repeat the run: each one uses up the rate limit. |
 | `cannot read … Has get run for this environment?` | The store has no such certificate in the chosen environment. |
+| `There is no readable store at …` | `put` looks in the wrong place, or without the needed rights. Check the host and path in the message, and the `cert_get_put_pickup_…` settings. |
+| `is open to every user` | Other users can read keys. Correct the mode, and replace the keys if somebody may have read them. |
+| `the store has an older certificate` | `put` reads an old copy of the store. Nothing was replaced; refresh the copy. |
 | `nothing was changed` | `put` rejected the certificate; the reasons follow. Other certificates went on. |
 | `does not serve the installed certificate` | The service was not reloaded, or it uses another file. |

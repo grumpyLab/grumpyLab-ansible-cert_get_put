@@ -21,10 +21,15 @@ The first version gets, installs, checks and rolls back certificates, and has ru
 - [ ] **Staging:** request one certificate from Let's Encrypt staging with a real token. A second run must report `changed=0`.
 - [ ] **Production:** request the same certificate, install it on one host, and run `check`.
 - [ ] **Timer:** enable it on a Podman host, and confirm that a scheduled renewal works.
-- [ ] **Daily run:** schedule `site` on a controller, and confirm that a failed run reaches a person.
+- [ ] **Two jobs:** schedule `get` and `put_and_check`, and confirm that a failed run of each reaches a person.
 
 ## Follow-ups (not blocking)
 
+- [ ] Keep the CA account key out of the place where `put` picks up certificates. Today only a copy can leave it out.
+- [ ] A store that is not a directory on a host: a secrets manager, or object storage.
+- [ ] Test `get` from inside a container, with the get host over SSH and with a remote Podman connection.
+- [ ] Let `put` go on with the next host when one does not answer, and report it at the end.
+- [ ] Fail when `--limit` leaves out the get host, where `get` now does nothing and succeeds.
 - [ ] An alert threshold per certificate, for six-day certificates next to longer ones.
 - [ ] Follow the CA's renewal hints (ARI), on both paths.
 - [ ] Install methods for devices with an API, such as a firewall or a storage appliance.

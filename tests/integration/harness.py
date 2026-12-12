@@ -15,6 +15,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 
+from certs import Authority  # noqa: E402
+
 BUILD = ROOT / "build" / "integration"
 ANSIBLE_ENVIRONMENT = {
     "ANSIBLE_HOME": str(ROOT / "build/ansible-home"),
@@ -71,6 +73,10 @@ class Case(unittest.TestCase):
 
     name = ""
     target = ""
+    # Off for most tests, so that they also cover Ansible's temporary files. A long
+    # test turns it on: Podman keeps a process for minutes after every `exec`, and
+    # they can use up the memory of a small Podman machine.
+    pipelining = False
 
     @classmethod
     def setUpClass(cls):
@@ -112,7 +118,8 @@ class Case(unittest.TestCase):
             [pathlib.Path(sys.executable).parent / "ansible-playbook", "-vvv", "--diff",
              "-i", self.work / "inventory.json", "-e", f"@{self.work / 'settings.json'}",
              *arguments, f"grumpylab.cert_get_put.{name}"],
-            capture_output=True, text=True, env={**os.environ, **ANSIBLE_ENVIRONMENT, **(environment or {})},
+            # Nobody is there to answer a prompt.
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, env={**os.environ, **ANSIBLE_ENVIRONMENT, "ANSIBLE_PIPELINING": str(self.pipelining), **(environment or {})},
         ))
         self.assertNotIn("PRIVATE KEY", result.output)
         for secret in self.secrets | {TOKEN}:
@@ -128,9 +135,13 @@ class AcmeCase(Case):
     the test cannot reach a real certificate authority or DNS provider.
     """
 
+    # The certificates of the test: name in the list, and DNS name.
+    names = {}
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.authority = Authority()
         cls.start_target()
         remove(ACME, DNS)
         podman("network", "rm", "--force", NETWORK)
@@ -160,3 +171,28 @@ class AcmeCase(Case):
 
     def get(self, *arguments, ok=True, token=TOKEN, playbook="get", **settings):
         return self.play(playbook, *arguments, ok=ok, environment={"CERT_GET_PUT_CLOUDFLARE_TOKEN": token}, **settings)
+
+    def stored(self, name):
+        return (self.state / f"custom/live/{name}/fullchain.pem").read_text()
+
+    def leave(self, **days_left):
+        """Give stored certificates this many days, and return their text."""
+        for name, days in days_left.items():
+            if not (self.state / f"custom/live/{name}").exists():
+                self.plant(name)
+            certificate, chain, key = self.authority.issue([self.names[name]], days=90, age=90 - days)
+            type(self).secrets = self.secrets | {key.splitlines()[1]}
+            for part, text in (("cert", certificate), ("chain", chain), ("fullchain", certificate + chain), ("privkey", key)):
+                (self.state / f"custom/live/{name}/{part}.pem").resolve().write_text(text)
+        return {name: self.stored(name) for name in days_left}
+
+    def plant(self, name):
+        """Make certbot know a certificate that it never requested, by the example of "app"."""
+        store = self.state / "custom"
+        for kind in ("archive", "live"):
+            (store / kind / name).mkdir(mode=0o700)
+        for part in ("cert", "chain", "fullchain", "privkey"):
+            (store / f"archive/{name}/{part}1.pem").touch(mode=0o600)
+            (store / f"live/{name}/{part}.pem").symlink_to(f"../../archive/{name}/{part}1.pem")
+        settings = (store / "renewal/app.conf").read_text()
+        (store / f"renewal/{name}.conf").write_text(re.sub(r"/app\b", f"/{name}", settings))

@@ -1,9 +1,9 @@
 [Unit]
-Description=Renew, install and check certificates every day
+Description=Renew certificates every day
 
 [Timer]
-OnCalendar=daily
-RandomizedDelaySec=2h
+OnCalendar=*-*-* 13:00:00
+RandomizedDelaySec=30min
 # After a time without power, run at the next start.
 Persistent=true
 

@@ -37,11 +37,11 @@ certificate list ──────────────┬──────
 | Component | Responsibility | Runs on |
 |---|---|---|
 | **Get** | Decides what is due, and asks the CA for it | The get host |
-| **Store** | Holds certificates and keys, one store per environment | The get host |
+| **Store** | Holds certificates and keys, one store per environment | The get host; Put may pick up a copy elsewhere |
 | **Put** | Validates, installs, applies and rolls back | The controller and the targets |
 | **Check** | Reports expiry as installed and as served | The targets |
 
-Get and Put meet only at the store. Put **MUST** work with files that certbot did not produce, and Get **MUST NOT** know about targets.
+Get and Put meet only at the store, and **MUST** work as separate jobs: neither needs the other to run before it, and the exit code of each is enough to alert on. Put **MUST NOT** install a half-written certificate. Put **MUST** work with files that certbot did not produce, and Get **MUST NOT** know about targets.
 
 ## Principles
 

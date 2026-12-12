@@ -133,6 +133,16 @@ class PutTest(Case):
         self.assertEqual(self.loads(), before + 1)
         self.assertEqual(self.play("put", **self.entry()).changed[self.target], 0)
 
+    def test_08b_files_only_leaves_the_services_for_the_next_run(self):
+        before = self.loads()
+        self.supply(*self.authority.issue([NAME]))
+        self.assertGreater(self.play("put", cert_get_put_files_only=True, **self.entry()).changed[self.target], 0)
+        self.assertEqual(self.play("put", cert_get_put_files_only=True, **self.entry()).changed[self.target], 0)
+        self.assertEqual(self.installed()[1].count("BEGIN CERTIFICATE"), 2)
+        self.assertEqual(self.loads(), before)
+        self.play("put", **self.entry())
+        self.assertEqual(self.loads(), before + 1)
+
     def test_09_manual_rollback(self):
         before = self.installed()
         self.supply(*self.authority.issue([NAME]))

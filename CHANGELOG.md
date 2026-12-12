@@ -10,10 +10,16 @@
 - **`put` goes on** after a certificate that it rejects before changing anything, and fails at the end. It still stops at a service that does not accept a certificate.
 - **`site` also runs `check`**, and reports every failure at its end.
 - `cert_get_put_check_days` must be lower than the renewal window of every certificate from certbot. A list with `renew_before_days: 14` or less, or a `check` with a high threshold, is now refused.
+- **A store or a key that is open to every user is an error**, for `get` and for `put`.
+- `put` stops at once when its pickup location is missing or unreadable. It rejects a certificate at or below the alert threshold when the installed one lasts longer.
+- `put` reads one complete set from the store, so it can run during a renewal.
 - A window must be more than a day shorter than the certificate's lifetime. A certificate that breaks this is not renewed, and the run fails after the others.
 
 ### Added
 
 - `cert_get_put_renew_before_days` (default `21`) and `cert_get_put_defer_failures` (default `false`).
-- An example systemd service and timer for a daily `site` run on the controller.
+- The playbook `put_and_check`, for a setup with two scheduled jobs: `get` by day, `put_and_check` by night. Example systemd units for both.
+- `cert_get_put_pickup_host`, `cert_get_put_pickup_dir` and `cert_get_put_pickup_become`: where `put` picks up certificates. The defaults are where `get` leaves them, as before.
+- `cert_get_put_files_only` (default `false`): install the files before a service is set up, without a step by hand.
+- A [usage guide](docs/usage.md).
 - First version: the `get`, `put`, `check` and `rollback` playbooks, one certificate list, and an optional renewal timer.
