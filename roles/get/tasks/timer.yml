@@ -26,6 +26,35 @@
   loop:
     - "{{ cert_get_put_state_dir }}"
     - "{{ cert_get_put_store }}"
+    - "{{ cert_get_put_timer_dir }}"
+  register: cert_get_put_timer_dirs
+
+# The timer makes its decisions with the same code as this role, and with the
+# windows of the whole list, also when this run handles only a part of it.
+- name: Install what the timer runs
+  ansible.builtin.copy:
+    src: "{{ item.src | default(omit) }}"
+    content: "{{ item.content | default(omit) }}"
+    dest: "{{ cert_get_put_timer_dir }}/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+  vars:
+    cert_get_put_timer_settings:
+      alert_days: "{{ cert_get_put_check_days | int }}"
+      certificates: "{{ cert_get_put_list | selectattr('source.type', 'equalto', 'certbot') }}"
+  loop:
+    - name: renew_due.py
+      src: renew_due.py
+    - name: certificates.py
+      src: "{{ role_path }}/../../plugins/plugin_utils/certificates.py"
+    - name: certificates.json
+      content: "{{ cert_get_put_timer_settings | to_nice_json }}\n"
+  loop_control:
+    label: "{{ item.name }}"
+  # In check mode on a new host there is no directory to compare with.
+  when: not (ansible_check_mode and cert_get_put_timer_dirs is changed)
 
 - name: Install the quadlet and its timer
   ansible.builtin.template:

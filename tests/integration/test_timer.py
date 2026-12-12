@@ -10,7 +10,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from harness import ROOT, TOKEN, Case  # noqa: E402
+from harness import ROOT, TOKEN, Case, podman  # noqa: E402
 
 CREDENTIALS = "/etc/cert_get_put/cloudflare.ini"
 
@@ -47,7 +47,11 @@ class TimerTest(Case):
         self.play("get", cert_get_put_timer_enabled=False)
         self.assertNotEqual(self.inside("test", "-e", "/etc/systemd/system/cert-get-put.timer", check=False).returncode, 0)
 
-    def test_03_timer_is_enabled_and_service_waits(self):
+    def test_03_check_mode_works_on_a_new_host(self):
+        self.play("get", "--check")
+        self.assertNotEqual(self.inside("test", "-e", "/var/lib/cert_get_put", check=False).returncode, 0)
+
+    def test_04_timer_is_enabled_and_service_waits(self):
         self.assertGreater(self.play("get").changed[self.target], 0)
         self.assertEqual(self.inside("systemctl", "is-enabled", "cert-get-put.timer").stdout.strip(), "enabled")
         self.assertEqual(self.inside("systemctl", "is-active", "cert-get-put.timer").stdout.strip(), "active")
@@ -55,7 +59,7 @@ class TimerTest(Case):
         self.assertEqual(state.stdout, "ExecMainStartTimestamp=\nActiveState=inactive\n")
         self.inside("systemd-analyze", "verify", "/etc/systemd/system/cert-get-put.timer")
 
-    def test_04_generated_service_has_the_shared_definition(self):
+    def test_05_generated_service_has_the_shared_definition(self):
         unit = self.inside("systemctl", "cat", "cert-get-put.service").stdout
         image = yaml.safe_load((ROOT / "roles/get/defaults/main.yml").read_text())["cert_get_put_image"]
         start = next(line for line in unit.splitlines() if line.startswith("ExecStart="))
@@ -63,14 +67,24 @@ class TimerTest(Case):
             image, "--read-only", "--cap-drop all", "no-new-privileges",
             "/var/lib/cert_get_put/production:/etc/letsencrypt:z",
             f"{CREDENTIALS}:/run/cert_get_put/cloudflare.ini:ro,z",
-            "renew --non-interactive --no-random-sleep-on-renew",
+            "/var/lib/cert_get_put/timer:/opt/cert_get_put:ro,z", "--entrypoint=python3",
+            "/opt/cert_get_put/renew_due.py --non-interactive --no-random-sleep-on-renew",
         ):
             self.assertIn(part, start.replace("--cap-drop=all", "--cap-drop all"))
         self.assertNotIn(TOKEN, unit)
         self.assertIn("Type=oneshot", unit)
 
-    def test_05_second_run_changes_nothing(self):
+    def test_06_second_run_changes_nothing(self):
         self.assertEqual(self.play("get").changed[self.target], 0)
+
+    def test_07_example_units_for_the_controller(self):
+        """systemd accepts the example. The stand-in for ansible-playbook never runs."""
+        self.inside("install", "-m", "0755", "/bin/true", "/usr/bin/ansible-playbook")
+        for unit in ("cert-get-put-site.service", "cert-get-put-site.timer"):
+            podman("cp", ROOT / "examples/systemd" / unit, f"{self.target}:/etc/systemd/system/{unit}")
+        result = self.inside("systemd-analyze", "verify", "/etc/systemd/system/cert-get-put-site.timer",
+                             "/etc/systemd/system/cert-get-put-site.service")
+        self.assertNotIn("cert-get-put-site", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

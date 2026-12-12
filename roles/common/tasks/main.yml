@@ -14,7 +14,9 @@
 
 - name: Check the certificate list
   ansible.builtin.set_fact:
-    cert_get_put_list: "{{ cert_get_put_certificates | grumpylab.cert_get_put.cert_normalize(groups) }}"
+    cert_get_put_list: >-
+      {{ cert_get_put_certificates | grumpylab.cert_get_put.cert_normalize(groups)
+         | grumpylab.cert_get_put.cert_renewal_windows(cert_get_put_renew_before_days, cert_get_put_check_days) }}
 
 - name: Check the selected names
   ansible.builtin.assert:

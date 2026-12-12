@@ -13,6 +13,18 @@ cert_get_put_get_host: "{{ groups['cert_get'] | default([]) | first | default(''
 cert_get_put_get_become: true
 cert_get_put_state_dir: /var/lib/cert_get_put
 
+# Renew a certificate when no more than this many days are left. An entry of the
+# list can set its own renew_before_days.
+cert_get_put_renew_before_days: 21
+# The alert threshold: until a certificate has no more than this many days left, a
+# failed renewal is only a warning. Must be lower than every renewal window; the
+# difference is how many days a daily run may fail before it alerts.
+cert_get_put_check_days: 14
+
+# Keep the failures of single certificates for tasks/finish.yml at the end of the
+# playbook, instead of failing at the end of the role.
+cert_get_put_defer_failures: false
+
 # staging, production, or custom (with cert_get_put_acme_server).
 cert_get_put_environment: staging
 cert_get_put_acme_server: ""

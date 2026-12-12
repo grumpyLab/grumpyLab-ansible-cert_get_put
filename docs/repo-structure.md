@@ -2,7 +2,7 @@
 
 **Status:** Active contributor guide  
 **Intended path:** `docs/repo-structure.md`  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-12  
 **Audience:** Contributors  
 **Scope:** What each path is for, and where a change belongs
 
@@ -12,14 +12,14 @@ The repository root is the root of the Ansible collection.
 |---|---|
 | `galaxy.yml`, `meta/runtime.yml` | Collection metadata, and the ansible-core versions it supports |
 | `playbooks/` | Entry points; thin, with no logic of their own |
-| `roles/common/` | Shared settings, and validation of the list |
-| `roles/get/` | Certbot requests, the quadlet and the timer |
+| `roles/common/` | Shared settings, validation of the list, and the report at the end |
+| `roles/get/` | Certbot requests, the quadlet, the timer and the script that it runs |
 | `roles/put/` | Sources, validation, install, service handling and rollback |
 | `roles/check/` | The expiry report |
-| `plugins/plugin_utils/certificates.py` | List and X.509 logic, on the controller |
+| `plugins/plugin_utils/certificates.py` | List and X.509 logic, on the controller and in the timer's container |
 | `plugins/filter/` | Filters that expose that logic to the roles |
 | `plugins/modules/` | What runs on a host: `certificate_files` and `certificate_probe` |
-| `examples/` | A complete inventory and list; used by the tests |
+| `examples/` | A complete inventory and list, and systemd units for the daily run; used by the tests |
 | `tests/unit/` | Logic, without containers |
 | `tests/integration/` | Playbooks against local containers |
 | `docs/` | Specifications, runbook, decisions, backlog |

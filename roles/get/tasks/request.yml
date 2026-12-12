@@ -24,6 +24,22 @@
       ansible-playbook, or point cert_get_put_cloudflare_credentials_file at a file on the get host.
     quiet: true
 
+# A missing file would fail every request, and look like a CA that does not answer.
+- name: Look for the credentials file
+  ansible.builtin.stat:
+    path: "{{ cert_get_put_cloudflare_credentials_file }}"
+    get_checksum: false
+  become: "{{ cert_get_put_get_become }}"
+  register: cert_get_put_credentials_stat
+  when: cert_get_put_cloudflare_credentials_file | length > 0
+
+- name: Stop without the credentials file
+  ansible.builtin.assert:
+    that: cert_get_put_credentials_stat.stat.exists
+    fail_msg: cert_get_put_cloudflare_credentials_file does not exist on the get host.
+    quiet: true
+  when: cert_get_put_cloudflare_credentials_file | length > 0
+
 - name: Create the store
   ansible.builtin.file:
     path: "{{ item }}"

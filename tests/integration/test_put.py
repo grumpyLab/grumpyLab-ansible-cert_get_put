@@ -146,7 +146,7 @@ class PutTest(Case):
     def test_10_expiry_check(self):
         self.assertIn("89 days left", self.play("check", **self.entry()).output.replace("90 days left", "89 days left"))
         result = self.play("check", ok=False, cert_get_put_check_days=1000, **self.entry())
-        self.assertIn("less than 1000 days left", result.output)
+        self.assertIn("no more than 1000 days left", result.output)
         self.inside("systemctl", "stop", "tlsapp")
         self.assertIn("no TLS answer", self.play("check", ok=False, **self.entry()).output)
         self.inside("systemctl", "start", "tlsapp")

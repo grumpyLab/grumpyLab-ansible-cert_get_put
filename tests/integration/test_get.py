@@ -1,68 +1,25 @@
 # Copyright 2026 grumpyLab
 # SPDX-License-Identifier: Apache-2.0
-"""Get with the pinned certbot image, against a local ACME server and a fake Cloudflare API.
-
-Every container is on an internal Podman network, which has no route out, so the
-test cannot reach a real certificate authority or DNS provider.
-"""
+"""Get with the pinned certbot image, against a local ACME server and a fake Cloudflare API."""
 
 import os
 import pathlib
 import stat
 import sys
-import time
 import unittest
-
-import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from harness import ROOT, TOKEN, Case, clean_up, podman, remove, run  # noqa: E402
+from harness import DNS, TOKEN, AcmeCase, podman, run  # noqa: E402
 
-NETWORK = "cert-get-put-test"
-ACME, DNS = "cert-get-put-test-acme", "cert-get-put-test-dns"
-# Pebble, the ACME server made for testing clients.
-ACME_IMAGE = "ghcr.io/letsencrypt/pebble@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef"
-PYTHON_IMAGE = "docker.io/library/python@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d"
-IMAGE = yaml.safe_load((ROOT / "roles/get/defaults/main.yml").read_text())["cert_get_put_image"]
 NAME = "app.example.com"
 
 
-class GetTest(Case):
+class GetTest(AcmeCase):
     """The tests run in order; each one starts from the state the previous one left."""
 
     name = "get"
     target = "cert-get-put-test-get"
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.start_target()
-        remove(ACME, DNS)
-        podman("network", "rm", "--force", NETWORK)
-        cls.addClassCleanup(clean_up, "network", "rm", "--force", NETWORK)
-        cls.addClassCleanup(clean_up, "rm", "--force", "--time=0", "--ignore", ACME, DNS)
-        podman("network", "create", "--internal", NETWORK)
-        podman("run", "--detach", "--name", ACME, "--network", NETWORK, "--env", "PEBBLE_VA_ALWAYS_VALID=1",
-               "--env", "PEBBLE_VA_NOSLEEP=1", "--env", "PEBBLE_WFE_NONCEREJECT=0", ACME_IMAGE)
-        podman("run", "--detach", "--name", DNS, "--network", NETWORK, "--env", f"FAKE_TOKEN={TOKEN}",
-               "--volume", f"{ROOT / 'tests/integration/services'}:/srv:ro,z", PYTHON_IMAGE,
-               "python", "/srv/fake_cloudflare.py")
-        time.sleep(2)
-        cls.state = cls.work / "state"
-        cls.settings = {
-            "cert_get_put_environment": "custom",
-            "cert_get_put_acme_server": f"https://{ACME}:14000/dir",
-            "cert_get_put_state_dir": str(cls.state),
-            "cert_get_put_get_become": False,
-            "cert_get_put_agree_tos": True,
-            "cert_get_put_dns_propagation_seconds": 1,
-            "cert_get_put_podman_extra_args": [
-                f"--network={NETWORK}", f"--env=CLOUDFLARE_BASE_URL=http://{DNS}:8080",
-            ],
-            # Without a profile Pebble picks one at random, and one of them lasts six days.
-            "cert_get_put_certbot_extra_args": ["--no-verify-ssl", "--required-profile=default"],
-        }
 
     def entries(self, names=(NAME,), key_type="ecdsa"):
         return {"cert_get_put_certificates": [{
@@ -80,9 +37,6 @@ class GetTest(Case):
                 "tls_check": {"port": 8443},
             }],
         }]}
-
-    def get(self, *arguments, ok=True, token=TOKEN, playbook="get", **settings):
-        return self.play(playbook, *arguments, ok=ok, environment={"CERT_GET_PUT_CLOUDFLARE_TOKEN": token}, **settings)
 
     def versions(self):
         return len(list((self.state / "custom/archive/app").glob("privkey*.pem")))
@@ -132,24 +86,7 @@ class GetTest(Case):
         self.play("check", **self.entries())
         self.assertEqual(sum(self.get(playbook="site", **self.entries()).changed.values()), 0)
 
-    def test_08_scheduled_renewal_uses_the_same_definition(self):
-        """Run `certbot renew` as the quadlet does, on the store that get made."""
-        credentials = self.work / "timer.ini"
-        credentials.write_text(f"dns_cloudflare_api_token = {TOKEN}\n")
-        credentials.chmod(0o600)
-        before = self.versions()
-        result = podman(
-            "run", "--rm", "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
-            *self.settings["cert_get_put_podman_extra_args"],
-            "--tmpfs=/var/lib/letsencrypt", "--tmpfs=/var/log/letsencrypt",
-            f"--volume={self.state}/custom:/etc/letsencrypt:z", f"--volume={credentials}:/run/cert_get_put/cloudflare.ini:ro,z",
-            IMAGE, "renew", "--non-interactive", "--no-random-sleep-on-renew", "--no-verify-ssl", "--force-renewal",
-        )
-        self.assertIn("all renewals succeeded", result.stdout)
-        self.assertEqual(self.versions(), before + 1)
-        self.assertEqual(self.get(**self.entries()).changed["getter"], 0)
-
-    def test_09_staging_is_not_installed_by_default(self):
+    def test_08_staging_is_not_installed_by_default(self):
         result = self.play("put", ok=False, **{**self.entries(), "cert_get_put_environment": "staging"})
         self.assertIn("Clients do not trust staging certificates", result.output)
 

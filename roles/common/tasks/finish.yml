@@ -1,0 +1,16 @@
+---
+# Run by each role at its end, and by the playbooks that put it off until every
+# host is done. A problem with one certificate is collected in
+# cert_get_put_failures or cert_get_put_warnings, so that the others go on.
+- name: Repeat the warnings
+  ansible.builtin.debug:
+    msg: "WARNING: {{ item }}"
+  loop: "{{ cert_get_put_warnings | default([]) }}"
+  when: not cert_get_put_defer_failures | bool
+
+- name: Fail when a certificate needs attention
+  ansible.builtin.fail:
+    msg: "{{ cert_get_put_failures | join('\n') }}"
+  when:
+    - not cert_get_put_defer_failures | bool
+    - cert_get_put_failures | default([]) | length > 0

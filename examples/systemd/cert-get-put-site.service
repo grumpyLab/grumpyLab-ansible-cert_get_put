@@ -1,0 +1,20 @@
+# The daily run on the Ansible controller: get, put and check. Adjust the user and
+# the paths. docs/runbook.md explains the rest.
+[Unit]
+Description=Renew, install and check certificates
+Wants=network-online.target
+After=network-online.target
+# A failed run means that a certificate needs attention. Name a unit of your own
+# here that tells you about it.
+#OnFailure=notify@%n.service
+
+[Service]
+Type=oneshot
+User=ansible
+WorkingDirectory=/srv/ansible
+# The token stays on the get host with cert_get_put_cloudflare_credentials_file.
+# Without that setting, put CERT_GET_PUT_CLOUDFLARE_TOKEN=<token> in a file that
+# only root can read.
+#EnvironmentFile=/etc/cert_get_put/controller.env
+ExecStart=/usr/bin/ansible-playbook -i inventory.yml grumpylab.cert_get_put.site
+TimeoutStartSec=2h

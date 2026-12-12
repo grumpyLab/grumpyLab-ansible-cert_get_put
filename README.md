@@ -4,15 +4,17 @@
 
 **Status:** First version; not yet run against a real certificate authority  
 **Intended path:** `README.md`  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-12  
 **Audience:** Operators, contributors  
 **Scope:** Overview, quick start, example and documentation index
 
 Get certificates with certbot in a Podman container, and put them on hosts with Ansible. One list describes every certificate: its names, its key type, the hosts it goes to, the files there, and the service to reload.
 
-- **Get** requests or renews from Let's Encrypt with the DNS-01 challenge through Cloudflare. It uses the staging environment unless told otherwise, and does nothing when nothing is due.
+- **Get** requests or renews from Let's Encrypt with the DNS-01 challenge through Cloudflare. It uses the staging environment unless told otherwise, and does nothing when nothing is due: by default, until 21 days are left.
 - **Put** validates each certificate, installs it, reloads the service only when something changed, and restores the previous files if the service fails.
 - **Check** reports the days left on every installed and served certificate.
+
+One daily run does all three. A renewal that fails is only a warning while enough days are left, and never stops the other certificates. [Choose the numbers](docs/runbook.md#choose-the-numbers) to fit your certificates.
 
 The project is the Ansible collection `grumpylab.cert_get_put`. (Collection names cannot contain capitals or hyphens, so the collection is named differently from the repository.)
 
@@ -72,12 +74,11 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 
    ```bash
    ansible-playbook -i inventory.yml grumpylab.cert_get_put.site -e cert_get_put_environment=production
-   ansible-playbook -i inventory.yml grumpylab.cert_get_put.check
    ```
 
-   Once production works, set `cert_get_put_environment: production` next to the list.
+   Once production works, set `cert_get_put_environment: production` next to the list, and [run `site` every day](docs/runbook.md#renew-every-day).
 
-[`examples/`](examples/) holds a complete inventory and list with three kinds of entry: a web site on two hosts, a service that reads its key through its group, and a certificate from another CA.
+[`examples/`](examples/) holds a complete inventory and list with three kinds of entry: a web site on two hosts, a service that reads its key through its group, and a certificate from another CA. It also has a systemd service and timer for the daily run.
 
 ## Playbooks
 
@@ -85,8 +86,8 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 |---|---|
 | `grumpylab.cert_get_put.get` | Requests or renews what is due |
 | `grumpylab.cert_get_put.put` | Installs on the target hosts, one host at a time |
-| `grumpylab.cert_get_put.site` | Both, in that order |
-| `grumpylab.cert_get_put.check` | Reports expiry, and fails under a threshold |
+| `grumpylab.cert_get_put.site` | The daily run: get, put and check, in that order |
+| `grumpylab.cert_get_put.check` | Reports expiry, and fails at the alert threshold |
 | `grumpylab.cert_get_put.rollback` | Restores the previous files |
 
 ## Security notes

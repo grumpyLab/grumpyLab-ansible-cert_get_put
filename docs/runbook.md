@@ -2,7 +2,7 @@
 
 **Status:** Active; tested in containers, not yet against a real certificate authority  
 **Intended path:** `docs/runbook.md`  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-12  
 **Audience:** Operators  
 **Scope:** Get, put, renew, schedule, check, roll back and remove certificates
 
@@ -35,20 +35,73 @@ Commands assume an inventory with the certificate list, as in [`examples/`](../e
 5. Configure the service to use the installed paths. On the very first install, a service that does not use TLS yet fails its `tls_check`, and the files are removed again. Leave `tls_check` out, install, configure the service, then add it.
 6. Run `unset CERT_GET_PUT_CLOUDFLARE_TOKEN`.
 
-A second run of either playbook must report `changed=0`.
+A second run of either playbook must report `changed=0`. Then [renew every day](#renew-every-day).
 
-## Renew
+## Renew every day
 
-Run `site` at least weekly, by hand or from a scheduler:
+Run `site` once a day. It renews what is due, installs what changed, and checks every certificate:
 
 ```bash
 ansible-playbook -i inventory.yml grumpylab.cert_get_put.site
-ansible-playbook -i inventory.yml grumpylab.cert_get_put.check
 ```
 
-Only due certificates are requested, and only changed ones are installed.
+On most days nothing is due, and it reports `changed=0`. The same command by hand is always safe, also next to a schedule.
 
-## Renew on a timer
+Any scheduler on the Ansible controller will do, if it can tell you about a non-zero exit code: that means a certificate needs attention. Do not let two runs overlap. For systemd, [`examples/systemd/`](../examples/systemd/) has a service and a timer:
+
+1. Copy both files to `/etc/systemd/system/`, and adjust the user, the paths and `OnFailure=`.
+2. Supply the token without a prompt: either a [credentials file on the get host](#let-the-get-host-renew-on-its-own) (step 1 there, and `cert_get_put_cloudflare_credentials_file`), or an `EnvironmentFile=` that only root can read.
+3. Try it, then turn it on:
+
+   ```bash
+   systemctl daemon-reload
+   systemctl start cert-get-put-site.service
+   journalctl -u cert-get-put-site.service
+   systemctl enable --now cert-get-put-site.timer
+   ```
+
+Warnings (`WARNING: www: the request failed …`) do not fail the run. Look for them in the log now and then.
+
+## Choose the numbers
+
+| Setting | Default | Question it answers |
+|---|---|---|
+| `cert_get_put_renew_before_days` | `21` | From how many days before the end do we try to renew? |
+| `cert_get_put_check_days` | `14` | At how many days before the end must a person know? |
+
+**Window minus threshold is the number of days that a daily run may fail unnoticed.** With 21 and 14, seven daily tries may fail with only a warning; the eighth failure is an error, with almost 14 days left to repair it. To get through one failed try without an alert, the difference must be at least 1.
+
+Start with the threshold: the days you need to notice and repair a problem, holidays included. Then add the failures you want to ride out.
+
+The window counts days before the end, so it does not move when lifetimes shrink, but it takes up a larger part of them:
+
+| Lifetime | Renewed after, with 21 days | A third of the lifetime |
+|---|---|---|
+| 90 days | 69 days | 30 days |
+| 64 days | 43 days | 21 days |
+| 45 days | 24 days | 15 days |
+
+- Let's Encrypt suggests renewing when [a third of the lifetime is left](https://letsencrypt.org/docs/integration-guide/). The default is later than that for 90 days, and earlier for 45. Both work. For 45 days, 15 and 7 follow the suggestion more closely and still leave eight days of retries.
+- The window must be more than a day shorter than the lifetime, and should be no more than about half of it. Let's Encrypt issues the same set of names at most [five times in seven days](https://letsencrypt.org/docs/rate-limits/).
+- Six-day certificates need a window and a threshold of a few days, and the threshold applies to every certificate. They do not fit in one list with longer ones.
+
+Which lifetimes to expect (checked on 2026-12-12):
+
+| From | Limit for every public CA ([CA/Browser Forum](https://cabforum.org/working-groups/server/baseline-requirements/requirements/)) | Let's Encrypt, default profile ([schedule](https://letsencrypt.org/2025/12/02/from-90-to-45)) |
+|---|---|---|
+| now | 200 days, since 2026-03-15 | 90 days |
+| 2027-02-10 | | 64 days |
+| 2027-03-15 | 100 days | |
+| 2028-02-16 | | 45 days |
+| 2029-03-15 | 47 days | |
+
+The defaults work at every step of both schedules.
+
+To give one certificate more time, set `renew_before_days` in its entry. After a change, run `get` once if the timer on the get host is in use.
+
+## Let the get host renew on its own
+
+This optional timer on the get host **only fetches**. It puts renewed certificates in the store; nothing reaches a service until `put` or `site` runs. The daily `site` run does not need it. It helps when the controller is not always on: the store is then up to date when the controller returns.
 
 1. On the get host, create the credentials file as root. Type the token at the prompt, so that it stays out of the shell history:
 
@@ -59,9 +112,11 @@ Only due certificates are requested, and only changed ones are installed.
 
 2. Set `cert_get_put_cloudflare_credentials_file` to that path and `cert_get_put_timer_enabled: true`, then run `get`.
 3. Verify with `systemctl list-timers cert-get-put.timer`. Read the log with `journalctl -u cert-get-put.service`.
-4. Schedule `put` and `check` separately. The timer only fills the store.
+4. Run `get` again after each change to the list or the numbers: the timer uses a copy.
 
-To turn it off, set `cert_get_put_timer_enabled: false`, run `systemctl disable --now cert-get-put.timer`, and remove `/etc/containers/systemd/cert-get-put.container` and `/etc/systemd/system/cert-get-put.timer`.
+It follows the same window and threshold as `get`. The service fails only at the threshold, so watch for a failed `cert-get-put.service`.
+
+To turn it off, set `cert_get_put_timer_enabled: false`, run `systemctl disable --now cert-get-put.timer`, and remove `/etc/containers/systemd/cert-get-put.container`, `/etc/systemd/system/cert-get-put.timer` and `<state>/timer/`.
 
 ## Roll back
 
@@ -92,15 +147,19 @@ Each forced run counts against the CA's rate limits.
 
 Remove the entry from the list. Then remove by hand what stays behind:
 
-- on the get host, `<state>/<environment>/{live,archive}/<name>` and `<state>/<environment>/renewal/<name>.conf`, or the timer keeps renewing it
+- on the get host, `<state>/<environment>/{live,archive}/<name>` and `<state>/<environment>/renewal/<name>.conf`; if the timer is in use, run `get` first, so that it no longer expects the certificate
 - on the targets, the installed files and `<backup dir>/<id>`
 
 ## When something fails
 
 | Message | Meaning |
 |---|---|
-| `certbot failed` | Certbot's own output follows. Nothing on any target changed. |
+| `certbot failed` | Certbot's own output follows. The old certificate stays in use. |
+| `the request failed; the old certificate stays` | A warning. The next run tries again; look into it if it returns every day. |
+| `the request failed, and only … days are left` | The alert threshold is reached. Find the cause in certbot's output and run `site` again. |
+| `must be lower than` | The alert threshold is not lower than a renewal window. [Choose the numbers](#choose-the-numbers). |
+| `must be more than a day shorter` | The CA issues certificates too short for this window, so it is not renewed. Lower the window. |
 | `still due after certbot ran` | The CA issued something other than the list asks for. Do not repeat the run: each one uses up the rate limit. |
 | `cannot read … Has get run for this environment?` | The store has no such certificate in the chosen environment. |
-| `nothing was changed` | Validation failed; the reasons follow. |
+| `nothing was changed` | `put` rejected the certificate; the reasons follow. Other certificates went on. |
 | `does not serve the installed certificate` | The service was not reloaded, or it uses another file. |

@@ -1,0 +1,11 @@
+[Unit]
+Description=Renew, install and check certificates every day
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=2h
+# After a time without power, run at the next start.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

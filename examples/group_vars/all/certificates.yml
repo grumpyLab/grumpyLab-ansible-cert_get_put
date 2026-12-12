@@ -4,6 +4,11 @@ cert_get_put_environment: staging
 # Accepts the terms of service of the certificate authority.
 cert_get_put_agree_tos: true
 
+# These are the defaults. Try to renew from 21 days before the end, and alert at 14:
+# a daily run may fail for seven days before somebody has to look.
+cert_get_put_renew_before_days: 21
+cert_get_put_check_days: 14
+
 cert_get_put_certificates:
   # A web site on two hosts. nginx starts as root and picks up files on reload.
   - name: www
@@ -30,6 +35,8 @@ cert_get_put_certificates:
   - name: ldap
     names:
       - ldap.example.com
+    # Its own renewal window, instead of cert_get_put_renew_before_days.
+    renew_before_days: 30
     targets:
       - hosts: [directory.example.com]
         directories:

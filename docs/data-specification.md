@@ -2,7 +2,7 @@
 
 **Status:** Proposed baseline  
 **Intended path:** `docs/data-specification.md`  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-12  
 **Audience:** Operators, contributors  
 **Scope:** The format of the certificate list, `cert_get_put_certificates`
 
@@ -17,7 +17,7 @@ The list is checked before anything else happens. Unknown keys are errors, every
 | `name` | yes | | Identifies the entry, and names its files in the store. Lower-case letters, digits, `.`, `_` and `-`. **MUST** be unique and **SHOULD NOT** change later. |
 | `names` | yes | | DNS names the certificate must cover. Wildcards are allowed. IP addresses are allowed for the `files` source only. |
 | `key_type` | no | `ecdsa` | `ecdsa` or `rsa`. With the `files` source it is checked only when set. |
-| `renew_before_days` | no | a third of the lifetime | Renew when fewer days are left. **MUST** be shorter than the lifetime. `certbot` source only. |
+| `renew_before_days` | no | `cert_get_put_renew_before_days` | This certificate's [renewal window](./technical-specification.md#renewal-window-and-alert-threshold) in days. `certbot` source only. |
 | `source` | no | `{type: certbot}` | Where the certificate comes from. |
 | `targets` | no | `[]` | Where it goes. Without targets it is only obtained. |
 

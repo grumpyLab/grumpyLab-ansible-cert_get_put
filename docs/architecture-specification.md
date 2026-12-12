@@ -2,7 +2,7 @@
 
 **Status:** Proposed baseline  
 **Intended path:** `docs/architecture-specification.md`  
-**Last updated:** 2026-12-11  
+**Last updated:** 2026-12-12  
 **Audience:** Operators, contributors  
 **Scope:** Goals, principles, components and trust boundaries
 
@@ -14,11 +14,13 @@
 2. Adding a certificate **MUST** need a list entry only, not code.
 3. A bad certificate **MUST NOT** leave a service down.
 4. Running again when nothing changed **MUST** change nothing.
-5. The same container definition **MUST** serve one-off and scheduled runs.
+5. The same container definition, and the same decision about what is due, **MUST** serve one-off and scheduled runs.
+6. One certificate that fails to renew **MUST NOT** keep the others from being renewed and installed.
 
 ### Non-goals
 
 - Running a certificate authority.
+- Staying resident. Every part is a batch job that a scheduler starts.
 - Configuring services to use a certificate. That belongs to whoever manages the service.
 - Holding anyone's inventory, certificate list or secrets. Those stay in the repository that uses this collection.
 
@@ -46,8 +48,9 @@ Get and Put meet only at the store. Put **MUST** work with files that certbot di
 1. **Safe by default.** The staging environment is the default. Production, accepting the CA's terms, the timer, and installing a staging certificate each need an explicit setting.
 2. **Validate first.** A certificate is validated before anything on a target changes.
 3. **All or nothing.** The files of one install succeed or are restored together.
-4. **One host at a time.** An install stops at the first host that fails.
-5. **Few requirements.** Targets need Python and systemd, nothing more.
+4. **One host at a time.** An install stops at the first host where a service does not accept a certificate. A certificate that is rejected before anything changed stops no other.
+5. **Alert when it matters.** A failed renewal is a warning while enough days are left, and an error after that.
+6. **Few requirements.** Targets need Python and systemd, nothing more.
 
 ## Trust boundaries
 
