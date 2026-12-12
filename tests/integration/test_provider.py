@@ -79,6 +79,9 @@ class ProviderTest(AcmeCase):
         entries = [{"name": "app", "names": ["app.example.com", "*.app.example.com"]}]
         return self.get(ok=ok, token=key or self.key, **{"cert_get_put_certificates": entries, **settings})
 
+    def test_00_proof(self):
+        self.fail("Deliberate, to prove that the job check fails; the next commits remove it.")
+
     def test_01_a_provider_must_be_chosen(self):
         for options in ({"cert_get_put_dns_plugin": ""}, {"cert_get_put_image": ""}, {"cert_get_put_image": "docker.io/certbot/dns-rfc2136:latest"}):
             self.assertIn("No usable DNS provider", self.request(ok=False, **options).output)
