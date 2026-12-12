@@ -1,0 +1,16 @@
+---
+# The group cert_get holds the one host that runs certbot. Every other host is
+# named by the certificate list in group_vars/all/certificates.yml.
+all:
+  hosts:
+    web01.example.com:
+    web02.example.com:
+    directory.example.com:
+  children:
+    cert_get:
+      hosts:
+        podman01.example.com:
+    web:
+      hosts:
+        web01.example.com:
+        web02.example.com:

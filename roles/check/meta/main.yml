@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  author: grumpyLab
+  description: Report the days left on installed and served certificates.
+  license: Apache-2.0
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+dependencies:
+  - role: grumpylab.cert_get_put.common

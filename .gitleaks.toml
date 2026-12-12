@@ -1,0 +1,16 @@
+title = "cert_get_put gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "cert-get-put-sensitive-files"
+description = "Block files that usually hold keys, tokens or certbot state"
+path = '''(?i)(^|/)(\.env(\.[^/]+)?$|cloudflare\.ini$|privkey[0-9]*\.pem$|[^/]+\.(key|p12|pfx)$|id_(rsa|ecdsa|ed25519)$)'''
+
+[[rules]]
+id = "cert-get-put-cloudflare-token"
+description = "A Cloudflare token in a certbot credentials line"
+regex = '''(?i)dns_cloudflare_api_(?:token|key)\s*=\s*["']?([A-Za-z0-9_-]{30,})'''
+secretGroup = 1
+keywords = ["dns_cloudflare_api"]

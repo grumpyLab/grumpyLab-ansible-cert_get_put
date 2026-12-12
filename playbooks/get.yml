@@ -1,0 +1,6 @@
+---
+- name: Request or renew certificates
+  hosts: cert_get
+  gather_facts: false
+  roles:
+    - role: grumpylab.cert_get_put.get

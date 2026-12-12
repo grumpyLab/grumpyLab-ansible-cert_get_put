@@ -1,2 +1,112 @@
-# cert_get_put
-Get certificates with certbot in a Podman container, and put them on hosts with Ansible.
+# grumpyLab-cert_get_put
+
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](./LICENSE)
+
+**Status:** First version; not yet run against a real certificate authority  
+**Intended path:** `README.md`  
+**Last updated:** 2026-12-11  
+**Audience:** Operators, contributors  
+**Scope:** Overview, quick start, example and documentation index
+
+Get certificates with certbot in a Podman container, and put them on hosts with Ansible. One list describes every certificate: its names, its key type, the hosts it goes to, the files there, and the service to reload.
+
+- **Get** requests or renews from Let's Encrypt with the DNS-01 challenge through Cloudflare. It uses the staging environment unless told otherwise, and does nothing when nothing is due.
+- **Put** validates each certificate, installs it, reloads the service only when something changed, and restores the previous files if the service fails.
+- **Check** reports the days left on every installed and served certificate.
+
+The project is the Ansible collection `grumpylab.cert_get_put`. (Collection names cannot contain capitals or hyphens, so the collection is named differently from the repository.)
+
+## Requirements
+
+| Where | Needs |
+|---|---|
+| Controller | ansible-core 2.22 or later |
+| Get host | Podman and Python 3; a Linux host with systemd for the optional timer |
+| Target hosts | Python 3 and systemd |
+
+## Quick start
+
+1. Install the collection at a commit you have reviewed. Put this in `requirements.yml`:
+
+   ```yaml
+   collections:
+     - name: https://github.com/jdkelleher/grumpyLab-cert_get_put.git
+       type: git
+       version: <full commit hash>
+   ```
+
+   ```bash
+   ansible-galaxy collection install -r requirements.yml
+   ```
+
+2. Put one host in the inventory group `cert_get`. Certbot runs there, and the certificates are kept there.
+
+3. Describe a certificate, for example in `group_vars/all/certificates.yml`:
+
+   ```yaml
+   cert_get_put_agree_tos: true          # accepts the CA's terms of service
+   cert_get_put_certificates:
+     - name: www
+       names: [www.example.com, example.com]
+       targets:
+         - hosts: [web01.example.com]
+           directories:
+             - {path: /etc/nginx/tls}
+           files:
+             - {content: fullchain, path: /etc/nginx/tls/www.crt}
+             - {content: key, path: /etc/nginx/tls/www.key}
+           services:
+             - {name: nginx, action: reload}
+           tls_check: {port: 443}
+   ```
+
+4. Try it against the staging environment. The token needs the `Zone:DNS:Edit` permission, for the zones in the list only.
+
+   ```bash
+   read -rs CERT_GET_PUT_CLOUDFLARE_TOKEN && export CERT_GET_PUT_CLOUDFLARE_TOKEN
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.get --check
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.get
+   ```
+
+5. Switch to production, and install:
+
+   ```bash
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.site -e cert_get_put_environment=production
+   ansible-playbook -i inventory.yml grumpylab.cert_get_put.check
+   ```
+
+   Once production works, set `cert_get_put_environment: production` next to the list.
+
+[`examples/`](examples/) holds a complete inventory and list with three kinds of entry: a web site on two hosts, a service that reads its key through its group, and a certificate from another CA.
+
+## Playbooks
+
+| Playbook | Does |
+|---|---|
+| `grumpylab.cert_get_put.get` | Requests or renews what is due |
+| `grumpylab.cert_get_put.put` | Installs on the target hosts, one host at a time |
+| `grumpylab.cert_get_put.site` | Both, in that order |
+| `grumpylab.cert_get_put.check` | Reports expiry, and fails under a threshold |
+| `grumpylab.cert_get_put.rollback` | Restores the previous files |
+
+## Security notes
+
+- **The Cloudflare token** comes from the environment or from a protected file. It is never in a process argument, a log or the image. See [token handling](docs/technical-specification.md#cloudflare-token).
+- **Private keys** exist in a few known places, with known modes: see [where private keys exist](docs/technical-specification.md#where-private-keys-exist). The get host holds every key, so protect it like the services it serves.
+- **Do not set** `ANSIBLE_KEEP_REMOTE_FILES` or `ANSIBLE_NO_LOG=false`: both leave keys behind.
+- **Pin a commit**, not a branch. The certbot image is pinned by digest.
+
+## Documentation
+
+1. [Architecture specification](docs/architecture-specification.md): goals, principles and boundaries
+2. [Technical specification](docs/technical-specification.md): settings, behavior, secrets and tests
+3. [Data specification](docs/data-specification.md): the certificate list
+4. [Repository structure](docs/repo-structure.md): where things go
+5. [Runbook](docs/runbook.md): get, put, renew, schedule, roll back
+6. [Decisions](docs/decisions/README.md) and [backlog](docs/backlog.md)
+
+Working rules for contributors and agents are in [`AGENTS.md`](AGENTS.md). Validate every change with `make check`.
+
+## License
+
+[Apache License 2.0](LICENSE). See [`NOTICE`](NOTICE).

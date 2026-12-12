@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  author: grumpyLab
+  description: Install certificates on hosts, reload services, and roll back on failure.
+  license: Apache-2.0
+  min_ansible_version: "2.22"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+dependencies:
+  - role: grumpylab.cert_get_put.common

@@ -1,0 +1,37 @@
+# Copyright 2026 grumpyLab
+# SPDX-License-Identifier: Apache-2.0
+"""Ansible filters over plugin_utils/certificates.py."""
+
+from __future__ import annotations
+
+import functools
+
+from ansible.errors import AnsibleFilterError
+from ansible_collections.grumpylab.cert_get_put.plugins.plugin_utils import certificates
+
+
+def _filter(function):
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except ValueError as error:
+            raise AnsibleFilterError(str(error)) from None
+
+    return wrapper
+
+
+class FilterModule:
+    """Certificate list, validation and expiry filters."""
+
+    def filters(self):
+        return {
+            "cert_normalize": _filter(certificates.normalize),
+            "cert_for_host": _filter(certificates.for_host),
+            "cert_due": _filter(certificates.due),
+            "cert_bundle": _filter(certificates.bundle),
+            "cert_install_files": _filter(certificates.install_files),
+            "cert_path": _filter(certificates.certificate_path),
+            "cert_describe": _filter(certificates.describe),
+            "cert_expiry_report": _filter(certificates.expiry_report),
+        }

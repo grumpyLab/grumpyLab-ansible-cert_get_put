@@ -1,0 +1,18 @@
+---
+# Settings shared by every role. docs/technical-specification.md describes each one.
+
+# The certificate list; format in docs/data-specification.md.
+cert_get_put_certificates: []
+# Names of entries to handle in this run. Empty means all of them.
+cert_get_put_only: []
+
+# The host that runs certbot and keeps what it obtains: the one host in the
+# inventory group cert_get.
+cert_get_put_get_host: "{{ groups['cert_get'] | default([]) | first | default('') }}"
+# Whether reading and writing the store needs root. False for rootless Podman.
+cert_get_put_get_become: true
+cert_get_put_state_dir: /var/lib/cert_get_put
+
+# staging, production, or custom (with cert_get_put_acme_server).
+cert_get_put_environment: staging
+cert_get_put_acme_server: ""

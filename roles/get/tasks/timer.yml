@@ -1,0 +1,54 @@
+---
+- name: Check the credentials file for the timer
+  ansible.builtin.stat:
+    path: "{{ cert_get_put_cloudflare_credentials_file or '/nonexistent' }}"
+    get_checksum: false
+  become: true
+  register: cert_get_put_timer_credentials
+
+- name: Require a protected credentials file
+  ansible.builtin.assert:
+    that:
+      - cert_get_put_timer_credentials.stat.exists
+      - not cert_get_put_timer_credentials.stat.rgrp
+      - not cert_get_put_timer_credentials.stat.roth
+    fail_msg: >-
+      The timer needs cert_get_put_cloudflare_credentials_file: an existing file on the get
+      host that only its owner can read.
+    quiet: true
+
+- name: Create the store that the container mounts
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  become: true
+  loop:
+    - "{{ cert_get_put_state_dir }}"
+    - "{{ cert_get_put_store }}"
+
+- name: Install the quadlet and its timer
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  vars:
+    cert_get_put_credentials_path: "{{ cert_get_put_cloudflare_credentials_file }}"
+  loop:
+    - src: cert-get-put.container.j2
+      dest: /etc/containers/systemd/cert-get-put.container
+    - src: cert-get-put.timer.j2
+      dest: /etc/systemd/system/cert-get-put.timer
+  register: cert_get_put_units
+
+- name: Enable the timer
+  ansible.builtin.systemd_service:
+    name: cert-get-put.timer
+    daemon_reload: "{{ cert_get_put_units is changed }}"
+    enabled: true
+    state: "{{ 'restarted' if cert_get_put_units is changed else 'started' }}"
+  become: true
+  when: not ansible_check_mode

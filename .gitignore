@@ -1,0 +1,28 @@
+.DS_Store
+*.log
+*.retry
+*.swp
+.vscode/
+.idea/
+
+# Build and test output, including throwaway test keys
+.ansible/
+.venv/
+build/
+__pycache__/
+*.pyc
+*.tar.gz
+
+# Secrets, certificates and env files
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.crt
+*.p12
+cloudflare.ini
+
+# Claude Code per-user settings and worktrees
+.claude/settings.local.json
+.claude/worktrees/

@@ -1,0 +1,69 @@
+---
+# staging is the default; production is an explicit choice.
+cert_get_put_environment: staging
+# Accepts the terms of service of the certificate authority.
+cert_get_put_agree_tos: true
+
+cert_get_put_certificates:
+  # A web site on two hosts. nginx starts as root and picks up files on reload.
+  - name: www
+    names:
+      - www.example.com
+      - example.com
+    targets:
+      - hosts: [web]
+        directories:
+          - path: /etc/nginx/tls
+        files:
+          - content: fullchain
+            path: /etc/nginx/tls/www.crt
+          - content: key
+            path: /etc/nginx/tls/www.key
+        services:
+          - name: nginx
+            action: reload
+        tls_check:
+          port: 443
+
+  # A service that runs as its own user: its group may read the key. slapd reads
+  # its certificate only at start, so it is restarted, not reloaded.
+  - name: ldap
+    names:
+      - ldap.example.com
+    targets:
+      - hosts: [directory.example.com]
+        directories:
+          - path: /etc/ldap/tls
+            group: openldap
+            mode: "0750"
+        files:
+          - content: fullchain
+            path: /etc/ldap/tls/ldap.crt
+          - content: key
+            path: /etc/ldap/tls/ldap.key
+            group: openldap
+            mode: "0640"
+        services:
+          - name: slapd
+            action: restart
+        tls_check:
+          port: 636
+
+  # A certificate that certbot did not issue, for example from an internal CA.
+  - name: intranet
+    names:
+      - intranet.example.com
+    source:
+      type: files
+      host: podman01.example.com
+      certificate: /srv/internal-ca/intranet/cert.pem
+      chain: /srv/internal-ca/intranet/chain.pem
+      private_key: /srv/internal-ca/intranet/key.pem
+    targets:
+      - hosts: [web01.example.com]
+        files:
+          - content: combined
+            path: /etc/haproxy/intranet.pem
+        services:
+          - name: haproxy
+            action: reload

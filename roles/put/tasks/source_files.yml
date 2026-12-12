@@ -1,0 +1,8 @@
+---
+- name: Read the supplied files
+  ansible.builtin.include_tasks: read_files.yml
+  vars:
+    cert_get_put_read_host: "{{ cert_get_put_plan.certificate.source.host or cert_get_put_get_host }}"
+    cert_get_put_read_certificate: "{{ cert_get_put_plan.certificate.source.certificate }}"
+    cert_get_put_read_chain: "{{ cert_get_put_plan.certificate.source.chain or '' }}"
+    cert_get_put_read_key: "{{ cert_get_put_plan.certificate.source.private_key }}"

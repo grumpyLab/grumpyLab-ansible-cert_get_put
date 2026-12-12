@@ -1,0 +1,26 @@
+# Managed by Ansible (grumpylab.cert_get_put). Started by cert-get-put.timer.
+[Unit]
+Description=Renew certificates with certbot
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=cert-get-put
+Image={{ cert_get_put_image }}
+{% for volume in cert_get_put_container_volumes %}
+Volume={{ volume }}
+{% endfor %}
+{% for path in cert_get_put_container_tmpfs %}
+Tmpfs={{ path }}
+{% endfor %}
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+{% if cert_get_put_podman_extra_args %}
+PodmanArgs={{ cert_get_put_podman_extra_args | join(' ') }}
+{% endif %}
+Exec=renew --non-interactive --no-random-sleep-on-renew
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800

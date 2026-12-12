@@ -1,0 +1,8 @@
+---
+cert_get_put_acme_servers:
+  staging: https://acme-staging-v02.api.letsencrypt.org/directory
+  production: https://acme-v02.api.letsencrypt.org/directory
+  custom: "{{ cert_get_put_acme_server }}"
+# Each environment has its own store, so a staging certificate can never stand
+# in for a production one.
+cert_get_put_store: "{{ cert_get_put_state_dir }}/{{ cert_get_put_environment }}"

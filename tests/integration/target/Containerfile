@@ -1,0 +1,12 @@
+# A throwaway Debian 13 host with systemd: a TLS service that runs as its own
+# user, and Podman so that systemd can read the quadlet.
+FROM docker.io/library/debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+RUN apt-get update \
+ && apt-get install --yes --no-install-recommends systemd systemd-sysv dbus python3 sudo podman \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --user-group --shell /usr/sbin/nologin tlsapp
+COPY tlsapp.py /usr/local/bin/tlsapp
+COPY tlsapp.service /etc/systemd/system/tlsapp.service
+RUN chmod 0755 /usr/local/bin/tlsapp && systemctl enable tlsapp.service
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

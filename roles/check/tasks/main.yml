@@ -1,0 +1,48 @@
+---
+- name: Find the certificates on this host
+  ansible.builtin.set_fact:
+    cert_get_put_plans: "{{ cert_get_put_selected | grumpylab.cert_get_put.cert_for_host(inventory_hostname, group_names) }}"
+
+- name: Read the installed certificates
+  grumpylab.cert_get_put.certificate_probe:
+    path: "{{ item.target | grumpylab.cert_get_put.cert_path }}"
+  become: true
+  loop: "{{ cert_get_put_plans }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: cert_get_put_on_disk
+  failed_when: false
+
+- name: Read the served certificates
+  grumpylab.cert_get_put.certificate_probe:
+    port: "{{ item.target.tls_check.port }}"
+    address: "{{ item.target.tls_check.address }}"
+    server_name: "{{ item.target.tls_check.server_name }}"
+  loop: "{{ cert_get_put_plans }}"
+  loop_control:
+    label: "{{ item.id }}"
+  when: item.target.tls_check is not none
+  register: cert_get_put_in_use
+  failed_when: false
+
+- name: Compare with the threshold
+  ansible.builtin.set_fact:
+    cert_get_put_report: >-
+      {{ cert_get_put_plans | grumpylab.cert_get_put.cert_expiry_report(
+           cert_get_put_on_disk.results, cert_get_put_in_use.results, cert_get_put_check_days | int) }}
+
+- name: Report the days left
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.certificate }} at {{ item.where }}:
+      {{ item.days_left ~ ' days left (' ~ item.not_after ~ ')' if item.days_left is not none else 'unknown' }}
+      {{ '- PROBLEM: ' ~ item.problem if item.problem else '' }}
+  loop: "{{ cert_get_put_report }}"
+  loop_control:
+    label: "{{ item.certificate }}"
+
+- name: Fail when a certificate needs attention
+  ansible.builtin.assert:
+    that: cert_get_put_report | selectattr('problem') | length == 0
+    fail_msg: "{{ cert_get_put_report | selectattr('problem') | map(attribute='certificate') | unique | join(', ') }}: see the report above."
+    success_msg: Every certificate has at least {{ cert_get_put_check_days }} days left.

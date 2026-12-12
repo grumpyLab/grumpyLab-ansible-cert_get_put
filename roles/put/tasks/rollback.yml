@@ -1,0 +1,17 @@
+---
+- name: Find the installs to roll back
+  ansible.builtin.set_fact:
+    cert_get_put_plans: "{{ cert_get_put_selected | grumpylab.cert_get_put.cert_for_host(inventory_hostname, group_names) }}"
+
+- name: Require a choice of certificates
+  ansible.builtin.assert:
+    that: cert_get_put_only | length > 0
+    fail_msg: "Name the certificates to roll back, for example: -e '{\"cert_get_put_only\": [\"www\"]}'"
+    quiet: true
+
+- name: Roll back each certificate
+  ansible.builtin.include_tasks: rollback_one.yml
+  loop: "{{ cert_get_put_plans }}"
+  loop_control:
+    loop_var: cert_get_put_plan
+    label: "{{ cert_get_put_plan.id }}"

@@ -1,0 +1,29 @@
+---
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - cert_get_put_environment in cert_get_put_acme_servers
+      - cert_get_put_environment != 'custom' or cert_get_put_acme_server is match('https://')
+      - cert_get_put_state_dir is match('/')
+      - groups['cert_get'] | default([]) | length <= 1
+    fail_msg: >-
+      Set cert_get_put_environment to staging, production or custom (custom also needs
+      cert_get_put_acme_server, an https URL), use an absolute cert_get_put_state_dir,
+      and put at most one host in the group cert_get.
+    quiet: true
+
+- name: Check the certificate list
+  ansible.builtin.set_fact:
+    cert_get_put_list: "{{ cert_get_put_certificates | grumpylab.cert_get_put.cert_normalize(groups) }}"
+
+- name: Check the selected names
+  ansible.builtin.assert:
+    that: cert_get_put_only | difference(cert_get_put_list | map(attribute='name')) | length == 0
+    fail_msg: "cert_get_put_only names an entry that is not in the list: {{ cert_get_put_only | join(', ') }}"
+    quiet: true
+
+- name: Select the certificates for this run
+  ansible.builtin.set_fact:
+    cert_get_put_selected: >-
+      {{ cert_get_put_list if cert_get_put_only | length == 0
+         else cert_get_put_list | selectattr('name', 'in', cert_get_put_only) }}
