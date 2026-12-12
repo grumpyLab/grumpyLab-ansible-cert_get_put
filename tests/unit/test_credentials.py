@@ -79,6 +79,33 @@ class RedactionTest(unittest.TestCase):
         for form in (quote(value), quote(value, safe=""), json.dumps(value), repr(value), base64.b64encode(value.encode()).decode()):
             self.assertNotIn(form.strip("\"'"), redact(f"x {form} y", [value]))
 
+    def test_base64_at_every_alignment(self):
+        """What stays must be the same for any value of that length, so that it tells nothing."""
+        for length in range(4, 12):
+            first, second = "fake-Value/1"[:length], "Zq~?>9+x_7Yk"[:length]
+            for encode in (base64.b64encode, base64.urlsafe_b64encode):
+                for before in ("", "u", "us", "user:", "robot:", "a-name:"):
+                    for after in ("", "x", "xy", ":rest"):
+                        with self.subTest(length=length, before=before, after=after):
+                            outputs = {
+                                redact(f"Basic {encode((before + value + after).encode()).decode()} end", [value])
+                                for value in (first, second)
+                            }
+                            self.assertEqual(len(outputs), 1, outputs)
+                            output = outputs.pop()
+                            self.assertRegex(output, r"^Basic \S*\(removed\)\S* end$")
+
+    def test_base64_of_user_and_password(self):
+        header = base64.b64encode(b"robot:fake-password").decode()
+        self.assertEqual(redact(f"Authorization: Basic {header}", ["fake-password"]), "Authorization: Basic cm9ib3Q6(removed)")
+        for encoding in ("utf-8", "latin-1"):
+            header = base64.b64encode("me:f\u00e4ke-w\u00f6rd".encode(encoding)).decode()
+            self.assertRegex(redact(header, ["f\u00e4ke-w\u00f6rd"]), r"^bWU6\(removed\)$")
+
+    def test_other_text_stays(self):
+        text = "Renewing www.example.com: see /etc/letsencrypt/live/www/cert.pem == done"
+        self.assertEqual(redact(text, ["fake-password", "robot"]), text)
+
     def test_key_with_several_lines(self):
         lines = ["-----BEGIN KEY-----", "bGluZSBvbmU", "bGluZSB0d28", "-----END KEY-----"]
         text = json.dumps({"private_key": "\n".join(lines)})

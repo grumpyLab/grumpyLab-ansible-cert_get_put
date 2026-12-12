@@ -21,7 +21,7 @@
 
 - Any DNS provider with a certbot plugin: `cert_get_put_dns_plugin`, `cert_get_put_dns_credentials`, `cert_get_put_dns_environment`, the same two as files on the get host, and `cert_get_put_dns_credentials_needed`.
 - External account binding: `cert_get_put_eab_kid` and `cert_get_put_eab_hmac_key`.
-- Every credential is removed from certbot's output, also in the log of the timer.
+- Every credential is removed from certbot's output, also in the log of the timer, and inside a longer Base64 text such as a `user:password` header.
 - `cert_get_put_renew_before_days` (default `21`) and `cert_get_put_defer_failures` (default `false`).
 - The playbook `put_and_check`, for a setup with two scheduled jobs: `get` by day, `put_and_check` by night. Example systemd units for both.
 - `cert_get_put_pickup_host`, `cert_get_put_pickup_dir` and `cert_get_put_pickup_become`: where `put` picks up certificates. The defaults are where `get` leaves them, as before.
