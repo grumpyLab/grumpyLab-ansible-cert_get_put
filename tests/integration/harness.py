@@ -12,6 +12,8 @@ import sys
 import time
 import unittest
 
+import yaml
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests"))
 
@@ -57,6 +59,10 @@ def clean_up(*command):
     result = podman(*command, check=False)
     if result.returncode:
         print(f"clean-up: podman {' '.join(command)}: {result.stderr.strip()}", file=sys.stderr)
+
+
+def example_provider(name):
+    return yaml.safe_load((ROOT / f"examples/providers/{name}.yml").read_text())
 
 
 class Play:
@@ -148,11 +154,8 @@ class AcmeCase(Case):
         cls.addClassCleanup(clean_up, "network", "rm", "--force", NETWORK)
         cls.addClassCleanup(clean_up, "rm", "--force", "--time=0", "--ignore", ACME, DNS)
         podman("network", "create", "--internal", NETWORK)
-        podman("run", "--detach", "--name", ACME, "--network", NETWORK, "--env", "PEBBLE_VA_ALWAYS_VALID=1",
-               "--env", "PEBBLE_VA_NOSLEEP=1", "--env", "PEBBLE_WFE_NONCEREJECT=0", ACME_IMAGE)
-        podman("run", "--detach", "--name", DNS, "--network", NETWORK, "--env", f"FAKE_TOKEN={TOKEN}",
-               "--volume", f"{ROOT / 'tests/integration/services'}:/srv:ro,z", PYTHON_IMAGE,
-               "python", "/srv/fake_cloudflare.py")
+        provider = cls.start_provider()
+        cls.start_authority()
         time.sleep(2)
         cls.state = cls.work / "state"
         cls.settings = {
@@ -161,16 +164,28 @@ class AcmeCase(Case):
             "cert_get_put_state_dir": str(cls.state),
             "cert_get_put_get_become": False,
             "cert_get_put_agree_tos": True,
-            "cert_get_put_dns_propagation_seconds": 1,
-            "cert_get_put_podman_extra_args": [
-                f"--network={NETWORK}", f"--env=CLOUDFLARE_BASE_URL=http://{DNS}:8080",
-            ],
+            "cert_get_put_podman_extra_args": [f"--network={NETWORK}"],
             # Without a profile Pebble picks one at random, and one of them lasts six days.
             "cert_get_put_certbot_extra_args": ["--no-verify-ssl", "--required-profile=default"],
+            **provider,
+            "cert_get_put_dns_propagation_seconds": 1,
         }
 
+    @classmethod
+    def start_authority(cls):
+        podman("run", "--detach", "--name", ACME, "--network", NETWORK, "--env", "PEBBLE_VA_ALWAYS_VALID=1",
+               "--env", "PEBBLE_VA_NOSLEEP=1", "--env", "PEBBLE_WFE_NONCEREJECT=0", ACME_IMAGE)
+
+    @classmethod
+    def start_provider(cls):
+        """Start a DNS provider, and return the settings for it: here the Cloudflare example and a fake API."""
+        podman("run", "--detach", "--name", DNS, "--network", NETWORK, "--env", f"FAKE_TOKEN={TOKEN}",
+               "--volume", f"{ROOT / 'tests/integration/services'}:/srv:ro,z", PYTHON_IMAGE,
+               "python", "/srv/fake_cloudflare.py")
+        return {**example_provider("cloudflare"), "cert_get_put_dns_environment": {"CLOUDFLARE_BASE_URL": f"http://{DNS}:8080"}}
+
     def get(self, *arguments, ok=True, token=TOKEN, playbook="get", **settings):
-        return self.play(playbook, *arguments, ok=ok, environment={"CERT_GET_PUT_CLOUDFLARE_TOKEN": token}, **settings)
+        return self.play(playbook, *arguments, ok=ok, environment={"CERT_GET_PUT_DNS_TOKEN": token}, **settings)
 
     def stored(self, name):
         return (self.state / f"custom/live/{name}/fullchain.pem").read_text()

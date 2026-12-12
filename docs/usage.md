@@ -18,14 +18,14 @@ This guide helps you decide. The commands are in the [runbook](./runbook.md), ev
 | To try it, or to replace one certificate now | [By hand](#by-hand) | Also safe next to a schedule |
 | Renewed certificates while the controller is off | [The timer on the get host](#the-timer-on-the-get-host) | Only fetches |
 | Certificates, but not their installation | [Only get](#only-get) | |
-| To install certificates from another CA | [Only put](#only-put) | No token, no get host |
+| To install certificates from another CA | [Only put](#only-put) | No DNS credentials, no get host |
 
 ## Where things run
 
 | Machine | Does | Needs | Holds |
 |---|---|---|---|
-| **Controller** | Runs Ansible | ansible-core 2.22 or later, and access to the other machines without a password prompt | Keys in memory during `put`; the token, if it comes from the environment |
-| **Get host** | Runs certbot in a container | Podman, Python 3, and internet access to the CA, the DNS provider and the image registry | **Every key** and the CA account key; the token during a run, or permanently in a credentials file |
+| **Controller** | Runs Ansible | ansible-core 2.22 or later, and access to the other machines without a password prompt | Keys in memory during `put`; the DNS credentials, if they come from its environment |
+| **Get host** | Runs certbot in a container | Podman, Python 3, and internet access to the CA, the DNS provider and the image registry | **Every key** and the CA account key; the DNS credentials during a run, or permanently in a file |
 | **Targets** | Run the services | Python 3 and systemd | Only their own certificates and keys |
 
 One machine can have several roles. The CA never connects to any of them: it checks a DNS record, so servers without internet access can have public certificates.
@@ -48,9 +48,61 @@ Leave the pickup settings alone unless the store was copied or is mounted elsewh
 
 `put` reads only `live/` and `archive/`. A copy made for it should leave out `accounts/`, which holds the key of the CA account.
 
+## Choose a DNS provider
+
+The CA asks for a record in your DNS zone as proof. Certbot creates it through a plugin for your provider. Nothing in this collection depends on a certain one, and there is no default: without a choice, `get` stops.
+
+Only `get` needs a provider. `put`, `check` and `rollback` know nothing about it.
+
+| Provider | Settings | Status |
+|---|---|---|
+| Cloudflare | [`cloudflare.yml`](../examples/providers/cloudflare.yml) | Tested against a stand-in for its API |
+| Your own DNS server with dynamic updates (RFC 2136) | [`rfc2136.yml`](../examples/providers/rfc2136.yml) | Tested against BIND |
+| Amazon Route 53 | [`route53.yml`](../examples/providers/route53.yml) | Expected to work; not tested |
+| Any other with a [certbot plugin](https://eff-certbot.readthedocs.io/en/stable/using.html#dns-plugins) | Write your own, below | Expected to work; not tested |
+
+None of them was tested against the real service.
+
+To use another provider:
+
+1. Find its plugin and an image that holds certbot and the plugin. The certbot project publishes `docker.io/certbot/<plugin>` for its own plugins. For any other, build an image on top of `docker.io/certbot/certbot`.
+2. Pin the image by the digest of its multi-architecture list. The registry's page for the tag shows it.
+3. Read in the plugin's documentation what it needs, and fill in what applies:
+
+   ```yaml
+   cert_get_put_dns_plugin: dns-example
+   cert_get_put_image: registry.example.com/certbot/dns-example@sha256:<digest>
+   # The lines of its credentials file, as many as it needs.
+   cert_get_put_dns_credentials:
+     dns_example_user: dns-robot
+     dns_example_password: "{{ lookup('ansible.builtin.env', 'EXAMPLE_DNS_PASSWORD') }}"
+   # Environment variables, for a plugin that reads those.
+   cert_get_put_dns_environment:
+     EXAMPLE_REGION: "{{ lookup('ansible.builtin.env', 'EXAMPLE_REGION') }}"
+   ```
+
+   For a plugin with a file in another format, such as a JSON key, put the file on the get host and set `cert_get_put_dns_credentials_file`.
+4. Request a certificate from staging.
+
+### Choose a certificate authority
+
+Let's Encrypt's staging environment is the default, and `production` is its real one. For any other ACME server, give its address:
+
+```yaml
+cert_get_put_environment: custom
+cert_get_put_acme_server: https://acme.example.com/directory
+# Only for a CA that binds accounts to a customer account (EAB):
+cert_get_put_eab_kid: "{{ lookup('ansible.builtin.env', 'CERT_GET_PUT_EAB_KID') }}"
+cert_get_put_eab_hmac_key: "{{ lookup('ansible.builtin.env', 'CERT_GET_PUT_EAB_HMAC_KEY') }}"
+```
+
+`custom` has one store. For a second such CA, use another `cert_get_put_state_dir`. The CA's lifetimes and rate limits decide the numbers in [Choose the window and the threshold](#choose-the-window-and-the-threshold); the ones in this documentation are Let's Encrypt's.
+
+If the server's own TLS certificate comes from a private CA, add that root to the container: a `--volume=` for the file, and `--env=REQUESTS_CA_BUNDLE=` with its path in the container, in `cert_get_put_podman_extra_args`. This is not tested.
+
 ## Two scheduled jobs (recommended)
 
-| Job | Playbook | When | Effect on services | Needs the token |
+| Job | Playbook | When | Effect on services | Needs the DNS credentials |
 |---|---|---|---|---|
 | 1 | `get` | By day, while people are there to repair it | None | Yes |
 | 2 | `put_and_check` | By night, or in a maintenance window | Reloads or restarts those with a new certificate | No |
@@ -90,7 +142,8 @@ Both jobs usually share one configuration. This one keeps the store on its own f
 ```yaml
 cert_get_put_environment: production
 cert_get_put_agree_tos: true
-cert_get_put_cloudflare_credentials_file: /etc/cert_get_put/cloudflare.ini
+cert_get_put_dns_credentials_file: /etc/cert_get_put/credentials
+# Also cert_get_put_dns_plugin and cert_get_put_image, as in examples/providers/.
 
 # Job 1 leaves keys in /srv/certificates/production/live/<name>/ on podman01.example.com.
 cert_get_put_state_dir: /srv/certificates
@@ -129,7 +182,7 @@ Every playbook can be run by hand at any time, also next to a schedule: when not
 
 For a program that builds or repairs machines, for example on bare metal, before a scheduler or anything else exists. It calls the same playbooks on a workstation.
 
-The workstation needs ansible-core, Podman, internet access and the token. Run Podman without root:
+The workstation needs ansible-core, Podman, internet access and the DNS credentials. Run Podman without root:
 
 ```yaml
 cert_get_put_environment: production
@@ -142,7 +195,7 @@ The group `cert_get` then holds the workstation itself, with `ansible_connection
 
 ### What the calling program can rely on
 
-- **No questions.** The playbooks never ask anything. Supply the token in the environment or as a protected file, and use SSH keys and `sudo` without a password. The same goes for SSH host keys of new machines.
+- **No questions.** The playbooks never ask anything. Supply the credentials in the environment or as a protected file, and use SSH keys and `sudo` without a password. The same goes for SSH host keys of new machines.
 - **Exit codes.** 0 means that everything asked for was done, or is a warning above the alert threshold; a first request is never only a warning. Treat every other code as a failure.
 - **Repeating is safe.** After a failure, run the same command again. What was obtained is not requested again, and what was installed is not installed again. Wait a few minutes between tries, because the CA limits them.
 - **One machine at a time.** Choose certificates with `cert_get_put_only`, and target hosts with `--limit`:
@@ -154,7 +207,7 @@ The group `cert_get` then holds the workstation itself, with `ansible_connection
 
   **Do not use `--limit` with `get`.** A limit that leaves out the get host skips the play: nothing is requested, and the exit code is still 0. For `site`, add the get host to the limit.
 
-If the program is killed during `get`, remove `<state>/credentials.*`: it may hold the token.
+If the program is killed during `get`, remove `<state>/credentials.*`: it may hold the credentials.
 
 ### A service that is not set up yet
 
@@ -210,7 +263,7 @@ Run `get` on a schedule. `check` looks only at targets, so `get` is the only job
 
 ## Only put
 
-Use the source `files` for a certificate that something else supplies: an internal CA, or one that you bought. No get host, no token and no Podman are needed.
+Use the source `files` for a certificate that something else supplies: an internal CA, or one that you bought. No get host, no DNS provider and no Podman are needed.
 
 ```yaml
 cert_get_put_certificates:
@@ -240,12 +293,13 @@ Nothing about your installation belongs in this one. A repository of yours could
 requirements.yml                  the collection, pinned to a commit
 inventory.yml                     your hosts, with one in the group cert_get
 group_vars/all/certificates.yml   the list and the settings
+group_vars/all/provider.yml       the DNS provider, from examples/providers/
 ansible.cfg                       pipelining = True
 ```
 
 - **Pin a full commit hash** that you have reviewed, as in [`examples/requirements.yml`](../examples/requirements.yml). To update, read the [changelog](../CHANGELOG.md), change the hash, and run the playbooks with `--check` first.
 - **The list and the inventory** are not secret, but they describe your network. Put them under `group_vars/all/`, so that every play sees the same values.
-- **The token never belongs in a repository.** Use a credentials file on the get host, or an environment variable that the scheduler's own secret store fills. Limit the token to `Zone:DNS:Edit` on the needed zones.
+- **Credentials never belong in a repository.** Use a file on the get host, or an environment variable that the scheduler's own secret store fills. Limit them to the DNS records of the needed zones.
 - **Keys and certificates** stay in the store. Do not commit them, encrypted or not.
 
 Start from [`examples/`](../examples/).

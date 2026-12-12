@@ -1,10 +1,21 @@
 ---
 # One container definition, used by the one-off run (tasks/request.yml) and by
 # the quadlet (templates/cert-get-put.container.j2).
-cert_get_put_container_credentials: /run/cert_get_put/cloudflare.ini
-cert_get_put_container_volumes:
-  - "{{ cert_get_put_store }}:/etc/letsencrypt:z"
-  - "{{ cert_get_put_credentials_path }}:{{ cert_get_put_container_credentials }}:ro,z"
+# cert_get_put_secrets names the files on the get host that hold credentials:
+# credentials, environment and account. An empty path means that there is none.
+cert_get_put_container_secrets: /run/cert_get_put
+cert_get_put_container_volumes: >-
+  {{ [cert_get_put_store ~ ':/etc/letsencrypt:z']
+     + (cert_get_put_secrets | dict2items | selectattr('value')
+        | map(attribute='value') | zip(cert_get_put_secrets | dict2items | selectattr('value') | map(attribute='key'))
+        | map('join', ':' ~ cert_get_put_container_secrets ~ '/') | map('regex_replace', '$', ':ro,z') | list) }}
+# Certbot derives the names of a plugin's options from the name of the plugin.
+cert_get_put_dns_arguments: >-
+  {{ ['--authenticator=' ~ cert_get_put_dns_plugin]
+     + (['--' ~ cert_get_put_dns_plugin ~ '-credentials=' ~ cert_get_put_container_secrets ~ '/credentials']
+        if cert_get_put_secrets.credentials else [])
+     + (['--' ~ cert_get_put_dns_plugin ~ '-propagation-seconds=' ~ cert_get_put_dns_propagation_seconds]
+        if cert_get_put_dns_propagation_seconds | string | length > 0 else []) }}
 # What the timer runs: the code that decides, and the renewal windows.
 cert_get_put_timer_dir: "{{ cert_get_put_state_dir }}/timer"
 cert_get_put_container_tmpfs:

@@ -1,9 +1,11 @@
 ---
-# The token is only in the mounted file, never in these arguments. The output is
-# still kept out of the log and shown on failure with the token removed.
+# Credentials are only in mounted files, never in these arguments. The module
+# reads the same files, and removes every value in them from the output.
 - name: Run certbot
-  ansible.builtin.command:
-    argv: "{{ podman + volumes + tmpfs + cert_get_put_podman_extra_args + [cert_get_put_image] + certbot + names + account + cert_get_put_certbot_extra_args }}"
+  grumpylab.cert_get_put.certbot_run:
+    argv: "{{ podman + volumes + tmpfs + environment_file + cert_get_put_podman_extra_args + [cert_get_put_image]
+              + certbot + cert_get_put_dns_arguments + names + account + cert_get_put_certbot_extra_args }}"
+    credential_files: "{{ cert_get_put_secrets.values() | list }}"
   vars:
     certificate: "{{ cert_get_put_request.certificate }}"
     podman:
@@ -16,6 +18,7 @@
       - --security-opt=no-new-privileges
     volumes: "{{ cert_get_put_container_volumes | map('regex_replace', '^', '--volume=') }}"
     tmpfs: "{{ cert_get_put_container_tmpfs | map('regex_replace', '^', '--tmpfs=') }}"
+    environment_file: "{{ ['--env-file=' ~ cert_get_put_secrets.environment] if cert_get_put_secrets.environment else [] }}"
     certbot:
       - certonly
       - --non-interactive
@@ -25,27 +28,19 @@
       - --key-type={{ certificate.key_type }}
       - --renew-with-new-domains
       - --force-renewal
-      - --dns-cloudflare
-      - --dns-cloudflare-credentials={{ cert_get_put_container_credentials }}
-      - --dns-cloudflare-propagation-seconds={{ cert_get_put_dns_propagation_seconds }}
     names: "{{ certificate.names | map('regex_replace', '^', '--domain=') }}"
     account: >-
-      {{ ['--email=' ~ cert_get_put_account_email] if cert_get_put_account_email
-         else ['--register-unsafely-without-email'] }}
+      {{ (['--email=' ~ cert_get_put_account_email] if cert_get_put_account_email
+          else ['--register-unsafely-without-email'])
+         + (['--config=' ~ cert_get_put_container_secrets ~ '/account'] if cert_get_put_secrets.account else []) }}
   register: cert_get_put_certbot
   no_log: true
-  changed_when: cert_get_put_certbot.rc | default(1) == 0
   failed_when: false
 
 # The other certificates go on: the role, or the playbook, fails at its end.
 - name: Report that certbot failed
   ansible.builtin.debug:
-    msg: "{{ output if not cert_get_put_cloudflare_token else output | replace(cert_get_put_cloudflare_token, '(token removed)') }}"
-  vars:
-    output: >-
-      {{ cert_get_put_request.certificate.name }}: certbot failed.
-      {{ cert_get_put_certbot.stdout | default('') }}
-      {{ cert_get_put_certbot.stderr | default(cert_get_put_certbot.msg | default('')) }}
+    msg: "{{ cert_get_put_request.certificate.name }}: certbot failed. {{ cert_get_put_certbot.output | default(cert_get_put_certbot.msg | default('')) }}"
   when: cert_get_put_certbot.rc | default(1) != 0
 
 - name: Read the certificate that is now in the store

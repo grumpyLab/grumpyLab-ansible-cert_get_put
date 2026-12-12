@@ -1,25 +1,41 @@
 ---
 # docs/technical-specification.md describes each setting.
 
-# The official certbot image with the Cloudflare DNS plugin, v5.11.0, pinned by
-# its multi-architecture digest.
-cert_get_put_image: docker.io/certbot/dns-cloudflare@sha256:34ff7178615b444b6b7d5fe5e69c760c15fa5eaf138a0e3931542c2bc28a5a54
+# The DNS provider. There is no default: choose certbot's plugin, such as
+# dns-cloudflare or dns-rfc2136, and an image that holds it, pinned by digest.
+# examples/providers/ has complete settings for some providers.
+cert_get_put_dns_plugin: ""
+cert_get_put_image: ""
 
 # Must be set to true: requesting a certificate accepts the CA's terms of service.
 cert_get_put_agree_tos: false
 # Optional contact address for the ACME account.
 cert_get_put_account_email: ""
 
-# The Cloudflare API token: either its value, for one-off runs, or the path of a
-# protected certbot credentials file that is already on the get host.
-cert_get_put_cloudflare_token: "{{ lookup('ansible.builtin.env', 'CERT_GET_PUT_CLOUDFLARE_TOKEN') }}"
-cert_get_put_cloudflare_credentials_file: ""
-cert_get_put_dns_propagation_seconds: 30
+# For a CA that binds its ACME accounts to a customer account. Needed only for the
+# first request in an environment.
+cert_get_put_eab_kid: ""
+cert_get_put_eab_hmac_key: ""
+
+# The plugin's credentials, as the keys and values of its credentials file, and as
+# environment variables. A plugin uses one or the other, or both.
+cert_get_put_dns_credentials: {}
+cert_get_put_dns_environment: {}
+# Or protected files that are already on the get host; each one is used instead of
+# the mapping above. The timer needs files.
+cert_get_put_dns_credentials_file: ""
+cert_get_put_dns_environment_file: ""
+# False for a plugin that needs no credentials, for example because the get host
+# itself has access to the provider.
+cert_get_put_dns_credentials_needed: true
+# Wait between writing the DNS record and asking the CA to check it. Empty means
+# the plugin's own default.
+cert_get_put_dns_propagation_seconds: ""
 
 # Request the selected certificates even when they are not due.
 cert_get_put_force: false
 
-# Scheduled renewal on the get host. Needs cert_get_put_cloudflare_credentials_file.
+# Scheduled renewal on the get host. Needs credentials in files on the get host.
 cert_get_put_timer_enabled: false
 cert_get_put_timer_schedule: "*-*-* 03,15:00:00"
 

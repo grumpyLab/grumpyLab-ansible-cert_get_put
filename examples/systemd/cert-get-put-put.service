@@ -1,5 +1,5 @@
 # Job 2 of 2, by night: install what changed, which may restart services, and
-# check every certificate. It needs no token.
+# check every certificate. It needs no credentials.
 [Unit]
 Description=Install and check certificates
 Wants=network-online.target

@@ -18,7 +18,7 @@ The first version gets, installs, checks and rolls back certificates, and has ru
 
 ## 3. First real use
 
-- [ ] **Staging:** request one certificate from Let's Encrypt staging with a real token. A second run must report `changed=0`.
+- [ ] **Staging:** request one certificate from Let's Encrypt staging with real credentials. A second run must report `changed=0`.
 - [ ] **Production:** request the same certificate, install it on one host, and run `check`.
 - [ ] **Timer:** enable it on a Podman host, and confirm that a scheduled renewal works.
 - [ ] **Two jobs:** schedule `get` and `put_and_check`, and confirm that a failed run of each reaches a person.
@@ -34,11 +34,13 @@ The first version gets, installs, checks and rolls back certificates, and has ru
 - [ ] Follow the CA's renewal hints (ARI), on both paths.
 - [ ] Install methods for devices with an API, such as a firewall or a storage appliance.
 - [ ] STARTTLS in `tls_check`, for services without a dedicated TLS port.
-- [ ] DNS providers other than Cloudflare.
+- [ ] Test more DNS providers, and one that takes environment variables only.
+- [ ] More than one `custom` ACME server in one state directory.
+- [ ] A setting for the root certificate of a private ACME server.
 - [ ] Update pinned images, actions and tools automatically.
 - [ ] Test on a distribution that enforces SELinux.
 
 ## Validation at hand-off
 
 - `make check`: passes locally and in GitHub Actions.
-- Not exercised: Let's Encrypt, the real Cloudflare API, and a renewal started by systemd. The command that the timer starts is tested.
+- Not exercised: Let's Encrypt, the API of a real DNS provider, and a renewal started by systemd. The command that the timer starts is tested.

@@ -12,6 +12,7 @@ again without a new validation, and the request would then succeed.
 
 import json
 import pathlib
+import re
 import shlex
 import sys
 import unittest
@@ -127,9 +128,9 @@ class RenewalTest(AcmeCase):
     def test_08_configuration_mistakes_stop_at_once(self):
         before = self.leave(app=18)
         for wrong, message in (
-            ({"token": ""}, "No usable Cloudflare token"),
+            ({"token": ""}, "No usable credentials"),
             ({"cert_get_put_agree_tos": False}, "accept the CA's terms"),
-            ({"cert_get_put_cloudflare_credentials_file": "/nonexistent"}, "does not exist on the get host"),
+            ({"cert_get_put_dns_credentials_file": "/nonexistent"}, "does not exist on the get host"),
             ({"cert_get_put_check_days": 21}, "must be lower than cert_get_put_renew_before_days (21)"),
         ):
             result = self.site(ok=False, **wrong, **self.entries())
@@ -154,13 +155,14 @@ class RenewalTest(AcmeCase):
         local = {
             "/var/lib/cert_get_put/custom": self.state / "custom",
             "/var/lib/cert_get_put/timer": self.work / "timer",
-            "/etc/cloudflare.ini": self.work / "timer.ini",
+            "/etc/credentials": self.work / "credentials",
+            "/etc/environment-file": self.work / "environment",
         }
         result = []
         for part in command[1:]:
-            source, colon, rest = part.partition(":")
+            option, source, rest = re.fullmatch(r"(--env-file=)?([^:]*)(.*)", part, re.S).groups()
             if source in local:
-                part = f"{local[source]}{colon}{rest}"
+                part = f"{option or ''}{local[source]}{rest}"
             # Only systemd can use these.
             if part not in ("-d", "--cgroups=split") and not part.startswith(("--sdnotify", "--cidfile")):
                 result.append(part)
@@ -168,16 +170,19 @@ class RenewalTest(AcmeCase):
 
     def test_10_timer_takes_the_windows_of_the_whole_list(self):
         self.leave(app=80, other=80, flaky=80)
-        credentials = self.work / "timer.ini"
-        credentials.write_text(f"dns_cloudflare_api_token = {TOKEN}\n")
-        credentials.chmod(0o600)
+        (self.work / "credentials").write_text(f"dns_cloudflare_api_token = {TOKEN}\n")
+        (self.work / "environment").write_text(f"CLOUDFLARE_BASE_URL=http://{DNS}:8080\n")
+        for name in ("credentials", "environment"):
+            (self.work / name).chmod(0o600)
         self.inside("mkdir", "-p", "/var/lib/cert_get_put")
         podman("cp", self.state / "custom", f"{self.target}:/var/lib/cert_get_put/custom")
-        podman("cp", credentials, f"{self.target}:/etc/cloudflare.ini")
+        podman("cp", self.work / "credentials", f"{self.target}:/etc/credentials")
+        podman("cp", self.work / "environment", f"{self.target}:/etc/environment-file")
         type(self).timer_on_target = True
         options = {
             "cert_get_put_state_dir": "/var/lib/cert_get_put", "cert_get_put_get_become": True,
-            "cert_get_put_timer_enabled": True, "cert_get_put_cloudflare_credentials_file": "/etc/cloudflare.ini",
+            "cert_get_put_timer_enabled": True, "cert_get_put_dns_credentials_file": "/etc/credentials",
+            "cert_get_put_dns_environment_file": "/etc/environment-file",
             "cert_get_put_only": ["app"], **self.entries("flaky", "other", "app", windows={"other": 40}),
         }
         self.get(**options)
@@ -208,9 +213,20 @@ class RenewalTest(AcmeCase):
         before = self.leave(app=20, flaky=10)
         result = self.scheduled()
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn(TOKEN, result.stdout + result.stderr)
         self.assertIn("FAILED: flaky: the request failed, and only 10 days are left", result.stdout)
         self.assertNotEqual(self.stored("app"), before["app"])
         self.assertEqual(self.stored("flaky"), before["flaky"])
+
+    def test_12b_timer_never_prints_a_credential(self):
+        wrong = "another-token-that-the-fake-api-rejects"
+        self.leave(app=10)
+        (self.work / "credentials").write_text(f"dns_cloudflare_api_token = {wrong}\n")
+        # certbot names the address of the API in its message, which is a value of the environment file.
+        result = self.scheduled()
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(wrong, result.stdout + result.stderr)
+        self.assertNotIn(f"http://{DNS}:8080", result.stdout + result.stderr)
 
     def test_13_recovery(self):
         podman("exec", DNS, "rm", "/tmp/refuse-example.net")

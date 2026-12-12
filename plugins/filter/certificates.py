@@ -7,7 +7,7 @@ from __future__ import annotations
 import functools
 
 from ansible.errors import AnsibleFilterError
-from ansible_collections.grumpylab.cert_get_put.plugins.plugin_utils import certificates
+from ansible_collections.grumpylab.cert_get_put.plugins.plugin_utils import certificates, credentials
 
 
 def _filter(function):
@@ -31,6 +31,7 @@ class FilterModule:
             "cert_for_host": _filter(certificates.for_host),
             "cert_decide": _filter(certificates.decide),
             "cert_assess": _filter(certificates.assess),
+            "cert_credential_files": _filter(credentials.credential_files),
             "cert_bundle": _filter(certificates.bundle),
             "cert_downgrade": _filter(certificates.downgrade),
             "cert_install_files": _filter(certificates.install_files),

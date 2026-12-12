@@ -10,7 +10,7 @@
 
 Get certificates with certbot in a Podman container, and put them on hosts with Ansible. One list describes every certificate: its names, its key type, the hosts it goes to, the files there, and the service to reload.
 
-- **Get** requests or renews from Let's Encrypt with the DNS-01 challenge through Cloudflare. It uses the staging environment unless told otherwise, and does nothing when nothing is due: by default, until 21 days are left.
+- **Get** requests or renews from Let's Encrypt, or from any other ACME server, with the DNS-01 challenge. You [choose the DNS provider](docs/usage.md#choose-a-dns-provider): any that certbot has a plugin for. It uses Let's Encrypt's staging environment unless told otherwise, and does nothing when nothing is due: by default, until 21 days are left.
 - **Put** validates each certificate, installs it, reloads the service only when something changed, and restores the previous files if the service fails.
 - **Check** reports the days left on every installed and served certificate.
 
@@ -62,15 +62,17 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
            tls_check: {port: 443}
    ```
 
-4. Try it against the staging environment. The token needs the `Zone:DNS:Edit` permission, for the zones in the list only.
+4. Choose your DNS provider: copy its file from [`examples/providers/`](examples/providers/) next to the list, or [write one](docs/usage.md#choose-a-dns-provider). There is no default.
+
+5. Try it against the staging environment. The examples for Cloudflare and for a DNS server of your own take the secret from this variable:
 
    ```bash
-   read -rs CERT_GET_PUT_CLOUDFLARE_TOKEN && export CERT_GET_PUT_CLOUDFLARE_TOKEN
+   read -rs CERT_GET_PUT_DNS_TOKEN && export CERT_GET_PUT_DNS_TOKEN
    ansible-playbook -i inventory.yml grumpylab.cert_get_put.get --check
    ansible-playbook -i inventory.yml grumpylab.cert_get_put.get
    ```
 
-5. Switch to production, and install:
+6. Switch to production, and install:
 
    ```bash
    ansible-playbook -i inventory.yml grumpylab.cert_get_put.site -e cert_get_put_environment=production
@@ -78,7 +80,7 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 
    Once production works, set `cert_get_put_environment: production` next to the list, and [schedule it](docs/usage.md#two-scheduled-jobs-recommended).
 
-[`examples/`](examples/) holds a complete inventory and list with three kinds of entry: a web site on two hosts, a service that reads its key through its group, and a certificate from another CA. It also has systemd units for two scheduled jobs: `get` by day, and `put` with `check` by night.
+[`examples/`](examples/) holds a complete inventory and list with three kinds of entry: a web site on two hosts, a service that reads its key through its group, and a certificate from another CA. It also has settings for some DNS providers, and systemd units for two scheduled jobs: `get` by day, and `put` with `check` by night.
 
 ## Playbooks
 
@@ -93,7 +95,7 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 
 ## Security notes
 
-- **The Cloudflare token** comes from the environment or from a protected file. It is never in a process argument, a log or the image. See [token handling](docs/technical-specification.md#cloudflare-token).
+- **The DNS provider's credentials** come from the environment or from protected files. They are never in a process argument or an image, and every value is removed from certbot's output. See [credentials](docs/technical-specification.md#credentials).
 - **Private keys** exist in a few known places, with known modes: see [where private keys exist](docs/technical-specification.md#where-private-keys-exist). The get host holds every key, so protect it like the services it serves.
 - **Do not set** `ANSIBLE_KEEP_REMOTE_FILES` or `ANSIBLE_NO_LOG=false`: both leave keys behind.
 - **Pin a commit**, not a branch. The certbot image is pinned by digest.

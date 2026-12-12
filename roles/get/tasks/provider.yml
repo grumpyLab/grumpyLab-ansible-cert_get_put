@@ -1,0 +1,14 @@
+---
+# Checked on every run and not only when something is due, so that a mistake does
+# not wait for the next renewal.
+- name: Check the choice of DNS provider
+  ansible.builtin.assert:
+    that:
+      - cert_get_put_dns_plugin is match('^dns-[a-z0-9][a-z0-9-]*$')
+      - cert_get_put_image is search('@sha256:[0-9a-f]{64}$')
+      - cert_get_put_dns_propagation_seconds | string is match('^[0-9]*$')
+    fail_msg: >-
+      No usable DNS provider. Set cert_get_put_dns_plugin to the name of a certbot plugin, such as dns-rfc2136,
+      and cert_get_put_image to an image that holds it, pinned by digest. cert_get_put_dns_propagation_seconds is a
+      whole number, or empty. The directory examples/providers of this collection has complete settings.
+    quiet: true

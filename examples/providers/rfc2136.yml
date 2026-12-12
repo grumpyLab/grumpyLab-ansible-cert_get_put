@@ -1,0 +1,18 @@
+---
+# A DNS server of your own that accepts dynamic updates (RFC 2136), such as BIND,
+# Knot or PowerDNS. Tested against BIND.
+# Give the TSIG key the right to change TXT records only.
+cert_get_put_dns_plugin: dns-rfc2136
+# certbot/dns-rfc2136 v5.11.0, pinned by its multi-architecture digest.
+cert_get_put_image: docker.io/certbot/dns-rfc2136@sha256:df3f36db2ae15d2c4db22366fffd312c7150886145e565d9e41572ba66225167
+cert_get_put_dns_propagation_seconds: 30
+
+cert_get_put_dns_credentials:
+  # An address, not a name.
+  dns_rfc2136_server: 192.0.2.53
+  dns_rfc2136_port: 53
+  dns_rfc2136_name: cert-get-put.
+  dns_rfc2136_algorithm: HMAC-SHA512
+  dns_rfc2136_secret: "{{ lookup('ansible.builtin.env', 'CERT_GET_PUT_DNS_TOKEN') }}"
+# Or from a protected file on the get host, with the same keys as lines "key = value":
+# cert_get_put_dns_credentials_file: /etc/cert_get_put/credentials

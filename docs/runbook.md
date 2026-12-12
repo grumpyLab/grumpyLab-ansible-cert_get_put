@@ -11,10 +11,10 @@ Commands assume an inventory with the certificate list, as in [`examples/`](../e
 ## Add a certificate
 
 1. Add an entry to the list ([format](./data-specification.md)).
-2. Supply the token, if certbot is the source:
+2. [Choose a DNS provider](./usage.md#choose-a-dns-provider), if certbot is the source and you have not yet. Supply its credentials; with the examples for Cloudflare and RFC 2136:
 
    ```bash
-   read -rs CERT_GET_PUT_CLOUDFLARE_TOKEN && export CERT_GET_PUT_CLOUDFLARE_TOKEN
+   read -rs CERT_GET_PUT_DNS_TOKEN && export CERT_GET_PUT_DNS_TOKEN
    ```
 
 3. Preview, then request from staging:
@@ -33,7 +33,7 @@ Commands assume an inventory with the certificate list, as in [`examples/`](../e
    ```
 
 5. If the service does not use these files yet, it cannot pass its check, and `put` would remove the files again. Add `-e cert_get_put_files_only=true` to the first `put`, configure the service to use the files, and run `put` once more without it.
-6. Run `unset CERT_GET_PUT_CLOUDFLARE_TOKEN`.
+6. Run `unset CERT_GET_PUT_DNS_TOKEN`.
 
 A second run of either playbook must report `changed=0`. Then [schedule both](#schedule-the-two-jobs).
 
@@ -51,7 +51,7 @@ The first renews what is due and touches no service. The second installs what ch
 Any scheduler will do, if it can [alert on a non-zero exit code](./usage.md#turn-a-failed-run-into-an-alert). For systemd, [`examples/systemd/`](../examples/systemd/) has a service and a timer for each job:
 
 1. Copy the four files to `/etc/systemd/system/`, and adjust the user, the paths, the times and `OnFailure=`.
-2. Supply the token to the first job without a prompt: either a [credentials file on the get host](#let-the-get-host-renew-on-its-own) (step 1 there, and `cert_get_put_cloudflare_credentials_file`), or an `EnvironmentFile=` that only root can read.
+2. Supply the credentials to the first job without a prompt: either a [credentials file on the get host](#let-the-get-host-renew-on-its-own) (step 1 there, and `cert_get_put_dns_credentials_file`), or an `EnvironmentFile=` that only root can read.
 3. Try both, then turn them on:
 
    ```bash
@@ -108,14 +108,14 @@ To give one certificate more time, set `renew_before_days` in its entry. After a
 
 This optional timer on the get host **only fetches**. It puts renewed certificates in the store; nothing reaches a service until `put` runs. It can take the place of the first scheduled job; the second is still needed.
 
-1. On the get host, create the credentials file as root. Type the token at the prompt, so that it stays out of the shell history:
+1. On the get host, create the plugin's credentials file as root. Type the secret at the prompt, so that it stays out of the shell history. Here for Cloudflare; a plugin with several fields needs one line for each:
 
    ```bash
    install -d -m 0700 /etc/cert_get_put
-   (umask 077; read -rs token; printf 'dns_cloudflare_api_token = %s\n' "$token" > /etc/cert_get_put/cloudflare.ini)
+   (umask 077; read -rs token; printf 'dns_cloudflare_api_token = %s\n' "$token" > /etc/cert_get_put/credentials)
    ```
 
-2. Set `cert_get_put_cloudflare_credentials_file` to that path and `cert_get_put_timer_enabled: true`, then run `get`.
+2. Set `cert_get_put_dns_credentials_file` to that path (or `cert_get_put_dns_environment_file`, for a plugin that takes environment variables) and `cert_get_put_timer_enabled: true`, then run `get`.
 3. Verify with `systemctl list-timers cert-get-put.timer`. Read the log with `journalctl -u cert-get-put.service`.
 4. Run `get` again after each change to the list or the numbers: the timer uses a copy.
 
@@ -161,7 +161,7 @@ The next `put` installs the newest certificate again, so fix the cause first, or
    ```
 
 2. Revoke the old one with certbot, from the older `cert<N>.pem` in `<state>/<environment>/archive/www/`.
-3. If the token may be exposed too, replace it in Cloudflare.
+3. If the DNS credentials may be exposed too, replace them at the provider.
 
 Each forced run counts against the CA's rate limits.
 
@@ -176,6 +176,7 @@ Remove the entry from the list. Then remove by hand what stays behind:
 
 | Message | Meaning |
 |---|---|
+| `No usable DNS provider`, `No usable credentials` | [Choose a DNS provider](./usage.md#choose-a-dns-provider), and supply what the message names. |
 | `certbot failed` | Certbot's own output follows. The old certificate stays in use. |
 | `the request failed; the old certificate stays` | A warning. The next run tries again; look into it if it returns every day. |
 | `the request failed, and only … days are left` | The alert threshold is reached. Find the cause in certbot's output and run `site` again. |

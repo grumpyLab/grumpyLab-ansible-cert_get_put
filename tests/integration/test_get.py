@@ -43,7 +43,7 @@ class GetTest(AcmeCase):
 
     def test_01_refusals_start_nothing(self):
         self.assertIn("accept the CA's terms", self.get(ok=False, cert_get_put_agree_tos=False, **self.entries()).output)
-        self.assertIn("No usable Cloudflare token", self.get(ok=False, token="", **self.entries()).output)
+        self.assertIn("No usable credentials for dns-cloudflare: cert_get_put_dns_credentials: 'dns_cloudflare_api_token' is empty", self.get(ok=False, token="", **self.entries()).output)
         self.assertIn("would be requested", self.get("--check", **self.entries()).output)
         self.assertFalse(self.state.exists())
 

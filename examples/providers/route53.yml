@@ -1,0 +1,14 @@
+---
+# Amazon Route 53. Expected to work, not tested. Its plugin takes environment
+# variables, and has no credentials file and no setting for the propagation time.
+cert_get_put_dns_plugin: dns-route53
+# certbot/dns-route53 v5.11.0, pinned by its multi-architecture digest.
+cert_get_put_image: docker.io/certbot/dns-route53@sha256:b62096fe9a8f6f7a449eb33b8ea8fa38cd125baec4879630f1da1fce104dc549
+
+cert_get_put_dns_environment:
+  AWS_ACCESS_KEY_ID: "{{ lookup('ansible.builtin.env', 'AWS_ACCESS_KEY_ID') }}"
+  AWS_SECRET_ACCESS_KEY: "{{ lookup('ansible.builtin.env', 'AWS_SECRET_ACCESS_KEY') }}"
+# Or from a protected file on the get host, with lines KEY=value:
+# cert_get_put_dns_environment_file: /etc/cert_get_put/environment
+# Or not at all, when the get host has a role with access to the zone:
+# cert_get_put_dns_credentials_needed: false
