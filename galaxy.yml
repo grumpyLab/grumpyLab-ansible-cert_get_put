@@ -14,7 +14,7 @@ tags:
   - podman
   - security
 dependencies: {}
-repository: https://github.com/jdkelleher/grumpyLab-cert_get_put
+repository: https://github.com/grumpyLab/grumpyLab-ansible-cert_get_put
 build_ignore:
   - .ansible
   - .claude
