@@ -1,4 +1,4 @@
-# grumpyLab-cert_get_put
+# grumpyLab-ansible-cert_get_put
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](./LICENSE)
 
@@ -32,7 +32,7 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 
    ```yaml
    collections:
-     - name: https://github.com/jdkelleher/grumpyLab-cert_get_put.git
+     - name: https://github.com/grumpyLab/grumpyLab-ansible-cert_get_put.git
        type: git
        version: <full commit hash>
    ```
