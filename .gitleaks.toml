@@ -9,17 +9,18 @@ description = "Block files that usually hold keys, tokens or certbot state"
 path = '''(?i)(^|/)(\.env(\.[^/]+)?$|(credentials|cloudflare|digitalocean|dnsimple|dnsmadeeasy|gehirn|linode|luadns|nsone|ovh|rfc2136|route53|sakuracloud)[^/]*\.(ini|env)$|privkey[0-9]*\.pem$|[^/]+\.(key|p12|pfx)$|id_(rsa|ecdsa|ed25519)$)'''
 
 # Every certbot DNS plugin names its settings dns_<provider>_<field>. The rule
-# also matches them as YAML. A reference such as "{{ lookup(...) }}" is no match.
+# also matches them as YAML, and with a prefix such as vault_. A reference such
+# as "{{ lookup(...) }}" is no match.
 [[rules]]
 id = "cert-get-put-dns-credentials"
 description = "A DNS provider's credentials in a certbot credentials file or in settings"
-regex = '''(?i)\bdns_[a-z0-9]+_[a-z0-9_]*(?:token|key|secret|password|passwd)["']?\s*[=:]\s*["']?([A-Za-z0-9+/_.~-]{16,}={0,2})'''
+regex = '''(?i)dns_[a-z0-9]+_[a-z0-9_]*(?:token|key|secret|password|passwd)["']?\s*[=:]\s*["']?([A-Za-z0-9+/_.~-]{16,}={0,2})'''
 secretGroup = 1
 keywords = ["dns_"]
 
 [[rules]]
 id = "cert-get-put-account-binding"
 description = "The key that binds an ACME account (EAB)"
-regex = '''(?i)\beab[-_]hmac[-_]key["']?\s*[=:]\s*["']?([A-Za-z0-9+/_-]{16,}={0,2})'''
+regex = '''(?i)eab[-_]hmac[-_]key["']?\s*[=:]\s*["']?([A-Za-z0-9+/_-]{16,}={0,2})'''
 secretGroup = 1
 keywords = ["eab"]
