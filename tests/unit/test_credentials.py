@@ -5,6 +5,7 @@
 import base64
 import json
 import pathlib
+import re
 import secrets
 import subprocess
 import sys
@@ -143,12 +144,15 @@ class SecretScanTest(unittest.TestCase):
         return result.returncode == 1
 
     def test_credentials_of_any_provider(self):
-        value = base64.b64encode(secrets.token_bytes(40)).decode()
-        for line in (
-            f"dns_cloudflare_api_token = {value}", f'dns_rfc2136_secret: "{value}"', f"dns_ovh_application_secret = {value}",
-            f"dns_other_password={value}", f"eab-hmac-key = {value}", f"cert_get_put_eab_hmac_key: {value}",
-        ):
-            self.assertTrue(self.found(line), line.partition("=")[0])
+        for first in ("", "/", "+"):  # Base64 can start with any of its characters
+            value = first + base64.b64encode(secrets.token_bytes(40)).decode()
+            for line in (
+                f"dns_cloudflare_api_token = {value}", f'dns_rfc2136_secret: "{value}"', f"dns_ovh_application_secret = {value}",
+                f"dns_other_password={value}", f"vault_dns_other_password: {value}",
+                f"eab-hmac-key = {value}", f"cert_get_put_eab_hmac_key: {value}", f"CERT_GET_PUT_EAB_HMAC_KEY={value}",
+            ):
+                with self.subTest(name=re.split("[ =:]", line)[0], first=first):
+                    self.assertTrue(self.found(line))
 
     def test_references_are_fine(self):
         for path in (ROOT / "examples/providers").glob("*.yml"):
