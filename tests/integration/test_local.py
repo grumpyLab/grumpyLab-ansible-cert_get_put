@@ -95,7 +95,7 @@ class LocalTest(AcmeCase):
 
     def test_06_a_store_of_the_other_runner_is_refused(self):
         result = self.get(ok=False, cert_get_put_runner="podman", **{**example_provider("cloudflare"), **self.entries()})
-        self.assertIn("was made by the other runner", result.output)
+        self.assertIn("was made by the other runner, or at another path", result.output)
         self.assertIn(f"looks for {self.state}/custom in place of /etc/letsencrypt", " ".join(result.output.split()))
         podman_store = self.work / "podman-state"
         for directory in ("", "custom", "custom/renewal"):

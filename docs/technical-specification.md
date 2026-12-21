@@ -111,7 +111,7 @@ With `cert_get_put_runner: local`, `get` starts the certbot on the get host's `P
 - Certbot gets `--config-dir` at the store, and `--work-dir` and `--logs-dir` in the run's private directory, where the credentials are. That directory is removed at the end of the run, after a failure too, as the container's tmpfs would be.
 - The credentials file and the account file are read where they are on the get host. The module `certbot_run` reads the environment file and passes its variables to certbot, as Podman's `--env-file` does; they are never in the arguments.
 - There is no timer: `get` refuses `cert_get_put_timer_enabled` with this runner.
-- Certbot writes absolute paths into the store's renewal files: `/etc/letsencrypt` in the container, the store's own path with this runner. `get` **MUST** refuse a store that the other runner made, before it requests anything.
+- Certbot writes absolute paths into the store's renewal files: `/etc/letsencrypt` in the container, the store's own path with this runner. `get` **MUST** refuse a store that the other runner made, or that was made at another path, before it requests anything.
 - Certbot runs with the get host's user (root with `cert_get_put_get_become`), without the container's read-only file system, capabilities and `no-new-privileges`.
 
 ### Timer

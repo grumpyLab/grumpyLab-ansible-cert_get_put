@@ -75,13 +75,13 @@
     label: "{{ item.path | basename }}"
   register: cert_get_put_renewal_texts
 
-- name: Stop when another runner made the store
+- name: Stop when the store was made elsewhere
   ansible.builtin.assert:
     that: others | length == 0
     fail_msg: >-
-      {{ cert_get_put_store }} on {{ inventory_hostname }} was made by the other runner: certbot looks for
-      {{ others | join(', ') }} in place of {{ cert_get_put_certbot_root }}. Run get with the runner that made it,
-      or move the store aside and request the certificates again.
+      {{ cert_get_put_store }} on {{ inventory_hostname }} was made by the other runner, or at another path:
+      certbot looks for {{ others | join(', ') }} in place of {{ cert_get_put_certbot_root }}. Run get with the
+      runner and the path that made it, or move the store aside and request the certificates again.
     quiet: true
   vars:
     others: >-

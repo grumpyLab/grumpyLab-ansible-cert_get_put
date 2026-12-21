@@ -20,7 +20,7 @@
 
 - **The get host's build pins certbot and the plugin**, not this collection. The [container image](./container-image.md) decision still holds for the runner `podman`.
 - **Less isolation.** Certbot runs as the get host's user, without the container's read-only file system, dropped capabilities and `no-new-privileges`. The get host is expected to be a container or a host with that one job.
-- **A store serves one runner.** Certbot writes absolute paths into its renewal files: `/etc/letsencrypt` in the container, the store's own path with the local runner. `get` refuses a store that the other runner made, before it requests anything. Moving from one runner to the other means a new store and new requests, within the CA's [limits](../usage.md#keep-the-certificates-for-later).
+- **A store serves one runner.** Certbot writes absolute paths into its renewal files: `/etc/letsencrypt` in the container, the store's own path with the local runner. `get` refuses a store that the other runner made, or that was moved, before it requests anything. Moving from one runner to the other means a new store and new requests, within the CA's [limits](../usage.md#keep-the-certificates-for-later).
 - **No timer.** The quadlet runs the image. A get host on the local runner renews only when `get` runs.
 - **The environment file is read by the module**, since there is no `--env-file`. Its variables reach certbot's environment and never its arguments; its values are removed from the output as before.
 - **The work and log directories are in the run's private directory**, and go with it, as the container's tmpfs would. Certbot's log of a failed run is therefore gone after the run; its output is in the play's report.
