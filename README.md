@@ -23,7 +23,7 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 | Where | Needs |
 |---|---|
 | Controller | ansible-core 2.22 or later |
-| Get host | Podman and Python 3; a Linux host with systemd for the optional timer |
+| Get host | Podman and Python 3; a Linux host with systemd for the optional timer. Or, with the local runner, certbot and its DNS plugin instead of Podman, and no timer |
 | Target hosts | Python 3 and systemd |
 
 ## Quick start

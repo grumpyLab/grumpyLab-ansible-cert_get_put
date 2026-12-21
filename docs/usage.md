@@ -25,7 +25,7 @@ This guide helps you decide. The commands are in the [runbook](./runbook.md), ev
 | Machine | Does | Needs | Holds |
 |---|---|---|---|
 | **Controller** | Runs Ansible | ansible-core 2.22 or later, and access to the other machines without a password prompt | Keys in memory during `put`; the DNS credentials, if they come from its environment |
-| **Get host** | Runs certbot in a container | Podman, Python 3, and internet access to the CA, the DNS provider and the image registry | **Every key** and the CA account key; the DNS credentials during a run, or permanently in a file |
+| **Get host** | Runs certbot in a container, or from its `PATH` with the local runner | Podman, Python 3, and internet access to the CA, the DNS provider and the image registry; with the local runner, certbot and its DNS plugin in place of Podman | **Every key** and the CA account key; the DNS credentials during a run, or permanently in a file |
 | **Targets** | Run the services | Python 3 and systemd | Only their own certificates and keys |
 
 One machine can have several roles. The CA never connects to any of them: it checks a DNS record, so servers without internet access can have public certificates.
@@ -240,6 +240,7 @@ A rebuild that is repeated a few times in a week reaches the first limit quickly
 | On macOS, with a Podman machine; the store under the home directory, which the machine can see | Tested on Apple silicon. The timer needs Linux. |
 | In a container, with the workstation as the get host over SSH | Expected to work, because the get host is an ordinary Ansible host. Not tested. |
 | In a container, with the Podman client connected to the workstation's Podman (`CONTAINER_HOST`) | Not tested. Podman looks up mounted paths on its own side, so the store must be mounted in the calling container **at the same path** as on the workstation. |
+| In a container with certbot and its DNS plugin installed, and no Podman: `cert_get_put_runner: local`, with the container as the get host (`ansible_connection: local`) | Tested, with the pinned Cloudflare image as the container. No timer. A store made this way serves only this runner: [local runner](./technical-specification.md#local-runner). |
 
 For a container, prefer SSH: the calling container then needs neither Podman nor the store.
 

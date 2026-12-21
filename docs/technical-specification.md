@@ -2,7 +2,7 @@
 
 **Status:** Proposed baseline  
 **Intended path:** `docs/technical-specification.md`  
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-21  
 **Audience:** Operators, contributors  
 **Scope:** Settings, behavior, secret handling, extension points and tests
 
@@ -41,8 +41,10 @@ The get host is the one host in the inventory group `cert_get`.
 | `cert_get_put_eab_kid`, `cert_get_put_eab_hmac_key` | | External account binding, for a CA that asks for it. Needed until the first request in an environment succeeded. |
 | `cert_get_put_dns_propagation_seconds` | | Wait between writing the DNS record and asking the CA to check it. Empty: the plugin's own default. |
 | `cert_get_put_force` | `false` | Request even when not due; use with `cert_get_put_only` |
-| `cert_get_put_image` | | **MUST** be set: an image with certbot and the plugin, pinned by digest |
-| `cert_get_put_timer_enabled` | `false` | Install the quadlet and its timer |
+| `cert_get_put_image` | | **MUST** be set for the runner `podman`: an image with certbot and the plugin, pinned by digest |
+| `cert_get_put_runner` | `podman` | How certbot runs on the get host: `podman`, in a container of the image, or `local`, from the get host's `PATH`. See [local runner](#local-runner). |
+| `cert_get_put_certbot_command` | `certbot` | The command that the local runner starts: a name on the `PATH`, or a path |
+| `cert_get_put_timer_enabled` | `false` | Install the quadlet and its timer. Only with the runner `podman`. |
 | `cert_get_put_timer_schedule` | `*-*-* 03,15:00:00` | systemd calendar expression |
 | `cert_get_put_podman_extra_args`, `cert_get_put_certbot_extra_args` | `[]` | More arguments; they are visible in the process list, so never put a secret in them |
 
@@ -92,7 +94,7 @@ Certbot's reason for a failure cannot be judged reliably, so credentials that th
 `get` first checks that a DNS provider is chosen, also when nothing is due. Then:
 
 1. Read each certificate in the store and decide whether it is due: it is missing, its names or key type differ from the list, or it is in its window.
-2. If nothing is due, stop. No container starts and nothing is contacted.
+2. If nothing is due, stop. Certbot does not start and nothing is contacted.
 3. Otherwise run certbot once per certificate. Read the certificate that is in the store afterwards, and judge the [result](#failures).
 
 Each environment has its own directory in the store, with its own ACME account. It is certbot's normal layout: `<state>/<environment>/live/<name>/`.
@@ -100,6 +102,17 @@ Each environment has its own directory in the store, with its own ACME account. 
 ### Container
 
 The image that you choose runs read-only, without capabilities, and with `no-new-privileges`. It mounts the store and the credentials, and nothing else. `get` derives the names of the plugin's options from its name, as certbot does: `dns-example` takes `--dns-example-credentials`. `roles/get/vars/main.yml` defines the mounts once, for the one-off run and for the quadlet.
+
+### Local runner
+
+With `cert_get_put_runner: local`, `get` starts the certbot on the get host's `PATH`, with the same arguments, for a get host without Podman such as a toolbox container. The decision, the store's layout and checks, and `put`'s pickup are the same.
+
+- The get host **MUST** have certbot and the DNS provider's plugin installed. The collection installs neither, and pins neither: the get host's own build does.
+- Certbot gets `--config-dir` at the store, and `--work-dir` and `--logs-dir` in the run's private directory, where the credentials are. That directory is removed at the end of the run, after a failure too, as the container's tmpfs would be.
+- The credentials file and the account file are read where they are on the get host. The module `certbot_run` reads the environment file and passes its variables to certbot, as Podman's `--env-file` does; they are never in the arguments.
+- There is no timer: `get` refuses `cert_get_put_timer_enabled` with this runner.
+- Certbot writes absolute paths into the store's renewal files: `/etc/letsencrypt` in the container, the store's own path with this runner. `get` **MUST** refuse a store that the other runner made, before it requests anything.
+- Certbot runs with the get host's user (root with `cert_get_put_get_become`), without the container's read-only file system, capabilities and `no-new-privileges`.
 
 ### Timer
 
@@ -185,7 +198,7 @@ Both are registered in `plugins/plugin_utils/certificates.py`, which also checks
 | `test-integration` | The playbooks, against local containers |
 | `secret-scan` | Git history and staged files |
 
-The integration tests contact no CA and no DNS provider. Get runs the pinned certbot images on a Podman network without a route out, against [Pebble](https://github.com/letsencrypt/pebble) (an ACME server for tests) and two DNS providers: a fake Cloudflare API, and a BIND server that takes signed updates. With BIND, Pebble really looks up the DNS record, and requires external account binding. Put runs against a Debian 13 container with systemd. To test renewal, a certificate of a chosen age takes the place of the one in the store, and the timer's generated command runs on that store. `get` runs without root on the machine that runs the tests, which is Linux in GitHub Actions and may be macOS elsewhere. The first run downloads images, Python packages and one Ansible collection.
+The integration tests contact no CA and no DNS provider. Get runs the pinned certbot images on a Podman network without a route out, against [Pebble](https://github.com/letsencrypt/pebble) (an ACME server for tests) and two DNS providers: a fake Cloudflare API, and a BIND server that takes signed updates. With BIND, Pebble really looks up the DNS record, and requires external account binding. Put runs against a Debian 13 container with systemd. To test renewal, a certificate of a chosen age takes the place of the one in the store, and the timer's generated command runs on that store. `get` runs without root on the machine that runs the tests, which is Linux in GitHub Actions and may be macOS elsewhere. The local runner's get host is a container of the pinned Cloudflare image on the same network, without Podman, so that certbot runs from its `PATH`. The first run downloads images, Python packages and one Ansible collection.
 
 Every integration run also checks that no key and no credential appears in the output at `-vvv`.
 

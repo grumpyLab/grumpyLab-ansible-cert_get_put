@@ -5,10 +5,21 @@
   ansible.builtin.assert:
     that:
       - cert_get_put_dns_plugin is match('^dns-[a-z0-9][a-z0-9-]*$')
-      - cert_get_put_image is search('@sha256:[0-9a-f]{64}$')
+      - cert_get_put_runner != 'podman' or cert_get_put_image is search('@sha256:[0-9a-f]{64}$')
       - cert_get_put_dns_propagation_seconds | string is match('^[0-9]*$')
     fail_msg: >-
       No usable DNS provider. Set cert_get_put_dns_plugin to the name of a certbot plugin, such as dns-rfc2136,
       and cert_get_put_image to an image that holds it, pinned by digest. cert_get_put_dns_propagation_seconds is a
       whole number, or empty. The directory examples/providers of this collection has complete settings.
+    quiet: true
+
+- name: Check the runner
+  ansible.builtin.assert:
+    that:
+      - cert_get_put_runner in ['podman', 'local']
+      - cert_get_put_runner == 'podman' or cert_get_put_certbot_command | length > 0
+      - cert_get_put_runner == 'podman' or not cert_get_put_timer_enabled | bool
+    fail_msg: >-
+      cert_get_put_runner is podman or local, and the local runner needs cert_get_put_certbot_command.
+      The timer runs certbot in Podman only: with the local runner, set cert_get_put_timer_enabled to false.
     quiet: true

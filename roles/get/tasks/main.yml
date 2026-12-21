@@ -56,6 +56,39 @@
     label: "{{ item.name }}"
   register: cert_get_put_stored
 
+# Certbot keeps absolute paths in the renewal files, and finds nothing where another
+# runner put them: in the container the store is /etc/letsencrypt.
+- name: Find the renewal files of the certificates
+  ansible.builtin.find:
+    paths: "{{ cert_get_put_store }}/renewal"
+    patterns: "{{ cert_get_put_wanted | map(attribute='name') | map('regex_replace', '$', '.conf') | list }}"
+  become: "{{ cert_get_put_get_become }}"
+  register: cert_get_put_renewal_files
+  when: cert_get_put_wanted | length > 0
+
+- name: Read the renewal files
+  ansible.builtin.slurp:
+    path: "{{ item.path }}"
+  become: "{{ cert_get_put_get_become }}"
+  loop: "{{ cert_get_put_renewal_files.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  register: cert_get_put_renewal_texts
+
+- name: Stop when another runner made the store
+  ansible.builtin.assert:
+    that: others | length == 0
+    fail_msg: >-
+      {{ cert_get_put_store }} on {{ inventory_hostname }} was made by the other runner: certbot looks for
+      {{ others | join(', ') }} in place of {{ cert_get_put_certbot_root }}. Run get with the runner that made it,
+      or move the store aside and request the certificates again.
+    quiet: true
+  vars:
+    others: >-
+      {{ cert_get_put_renewal_texts.results | map(attribute='content') | map('b64decode')
+         | map('regex_search', '(?m)^archive_dir\s*=\s*(\S+?)/archive/', '\1') | select | map('first')
+         | reject('equalto', cert_get_put_certbot_root) | unique | list }}
+
 - name: Decide what to request
   ansible.builtin.set_fact:
     cert_get_put_decisions: >-
