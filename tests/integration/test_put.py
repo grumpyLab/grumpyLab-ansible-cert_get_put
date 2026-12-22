@@ -8,8 +8,8 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from harness import Case  # noqa: E402
-from certs import Authority, key_pem, new_key  # noqa: E402
+from harness import Case, podman  # noqa: E402
+from certs import Authority, key_pem, new_key, self_signed  # noqa: E402
 
 NAME = "app.example.com"
 
@@ -61,6 +61,11 @@ class PutTest(Case):
         listing = self.inside("stat", "-c", "%n %U:%G %a", "/etc/tlsapp/fullchain.pem", "/etc/tlsapp/key.pem").stdout
         content = self.inside("cat", "/etc/tlsapp/fullchain.pem", "/etc/tlsapp/key.pem").stdout
         return listing, content
+
+    def served(self):
+        """The certificate that the service gives to a client."""
+        ask = "import ssl; print(ssl.get_server_certificate(('127.0.0.1', 8443)), end='')"
+        return self.inside("python3", "-c", ask).stdout
 
     def loads(self):
         return self.inside("cat", "/run/tlsapp/loads").stdout.count("load")
@@ -152,6 +157,24 @@ class PutTest(Case):
         self.play("rollback", cert_get_put_only=["app"], **self.entry())
         self.assertEqual(self.installed(), before)
         self.play("check", **self.entry())
+
+    def test_09b_a_temporary_certificate_is_replaced(self):
+        """A service that starts with its own certificate gets the real one, from a `put` that never ran there."""
+        temporary, temporary_key = self_signed("temporary.example.com", days=30)
+        type(self).secrets = self.secrets | {temporary_key.splitlines()[1]}
+        for path, text in (("/etc/tlsapp/fullchain.pem", temporary), ("/etc/tlsapp/key.pem", temporary_key)):
+            # Written into the existing file, so that its owner and mode stay.
+            podman("exec", "--interactive", self.target, "tee", path, input=text)
+        self.inside("rm", "-r", "/var/lib/cert_get_put/installed/app")
+        self.inside("systemctl", "restart", "tlsapp")
+        self.assertEqual(self.served(), temporary)
+
+        certificate, chain, key = self.authority.issue([NAME])
+        self.supply(certificate, chain, key)
+        self.play("put", **self.entry())
+        self.assertEqual(self.installed()[1], certificate + chain + key)
+        self.assertEqual(self.served(), certificate)
+        self.assertEqual(self.play("put", **self.entry()).changed[self.target], 0)
 
     def test_10_expiry_check(self):
         self.assertIn("89 days left", self.play("check", **self.entry()).output.replace("90 days left", "89 days left"))
