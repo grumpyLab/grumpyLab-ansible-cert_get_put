@@ -19,6 +19,7 @@
 
 ### Added
 
+- **A local runner.** `cert_get_put_runner: local` runs the certbot on the get host's `PATH`, for a get host without Podman such as a toolbox container; `cert_get_put_certbot_command` names it. No timer. `get` refuses a store that the other runner made, or that was moved.
 - Any DNS provider with a certbot plugin: `cert_get_put_dns_plugin`, `cert_get_put_dns_credentials`, `cert_get_put_dns_environment`, the same two as files on the get host, and `cert_get_put_dns_credentials_needed`.
 - External account binding: `cert_get_put_eab_kid` and `cert_get_put_eab_hmac_key`.
 - Every credential is removed from certbot's output, also in the log of the timer, and inside a longer Base64 text such as a `user:password` header.

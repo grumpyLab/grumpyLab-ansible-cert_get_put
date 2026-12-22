@@ -1,13 +1,22 @@
 ---
-# Credentials are only in mounted files, never in these arguments. The module
-# reads the same files, and removes every value in them from the output.
+# Credentials are only in files, never in these arguments. The module reads the
+# same files, and removes every value in them from the output.
 - name: Run certbot
   grumpylab.cert_get_put.certbot_run:
-    argv: "{{ podman + volumes + tmpfs + environment_file + cert_get_put_podman_extra_args + [cert_get_put_image]
-              + certbot + cert_get_put_dns_arguments + names + account + cert_get_put_certbot_extra_args }}"
+    argv: "{{ runner[cert_get_put_runner] + certbot + cert_get_put_dns_arguments + names + account + cert_get_put_certbot_extra_args }}"
+    environment_file: "{{ cert_get_put_secrets.environment if cert_get_put_runner == 'local' else '' }}"
     credential_files: "{{ cert_get_put_secrets.values() | list }}"
   vars:
     certificate: "{{ cert_get_put_request.certificate }}"
+    runner:
+      podman: "{{ podman + volumes + tmpfs + environment_file + cert_get_put_podman_extra_args + [cert_get_put_image] }}"
+      # What the container keeps on a tmpfs goes to the run's private directory,
+      # which is removed with the credentials.
+      local:
+        - "{{ cert_get_put_certbot_command }}"
+        - --config-dir={{ cert_get_put_store }}
+        - --work-dir={{ cert_get_put_credentials_dir.path }}/work
+        - --logs-dir={{ cert_get_put_credentials_dir.path }}/logs
     podman:
       - podman
       - run
@@ -32,7 +41,7 @@
     account: >-
       {{ (['--email=' ~ cert_get_put_account_email] if cert_get_put_account_email
           else ['--register-unsafely-without-email'])
-         + (['--config=' ~ cert_get_put_container_secrets ~ '/account'] if cert_get_put_secrets.account else []) }}
+         + (['--config=' ~ cert_get_put_certbot_secrets.account] if cert_get_put_secrets.account else []) }}
   register: cert_get_put_certbot
   no_log: true
   failed_when: false

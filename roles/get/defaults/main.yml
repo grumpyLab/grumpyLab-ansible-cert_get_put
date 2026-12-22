@@ -7,6 +7,13 @@
 cert_get_put_dns_plugin: ""
 cert_get_put_image: ""
 
+# How certbot runs on the get host: podman, in a container of the image above, or
+# local, the certbot found on the get host's PATH, with the plugin installed
+# beside it. local has no timer; it is for a host without Podman, such as a
+# toolbox container.
+cert_get_put_runner: podman
+cert_get_put_certbot_command: certbot
+
 # Must be set to true: requesting a certificate accepts the CA's terms of service.
 cert_get_put_agree_tos: false
 # Optional contact address for the ACME account.

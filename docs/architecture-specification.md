@@ -28,11 +28,11 @@
 ## Components
 
 ```text
-certificate list ──────────────┬───────────────────────────────┐
-                               ▼                               ▼
- CA and DNS provider ◄── Get (certbot in Podman) ─► store ─► Put ─► target hosts
-                                                     ▲         │
-                              other sources ─────────┘         └─► reload, verify, roll back
+certificate list ──────────────┬────────────────────────────────────────┐
+                               ▼                                        ▼
+ CA and DNS provider ◄── Get (certbot, in Podman or local) ─► store ─► Put ─► target hosts
+                                                              ▲         │
+                              other sources ──────────────────┘         └─► reload, verify, roll back
 ```
 
 | Component | Responsibility | Runs on |

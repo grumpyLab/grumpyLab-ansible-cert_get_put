@@ -18,6 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "plugins/plugin_utils"), str(ROOT / "plugins/module_utils")]
 
 from credentials import credential_files  # noqa: E402
+from environment import environment_variables  # noqa: E402
 from redaction import credential_values, redact  # noqa: E402
 
 
@@ -34,6 +35,17 @@ class FilesTest(unittest.TestCase):
             "environment": "X_KEY=a b#c\n",
             "account": "eab-kid = kid\neab-hmac-key = a_b-c=\n",
         })
+
+    def test_environment_file_reads_back(self):
+        # What the local runner hands to certbot is what Podman's --env-file would.
+        text = credential_files({}, {"X_KEY": "a b#c", "Y": "'q'=1"})["files"]["environment"]
+        self.assertEqual(environment_variables(text), ({"X_KEY": "a b#c", "Y": "'q'=1"}, []))
+        self.assertEqual(environment_variables("\n  # note\n  Z=1\n"), ({"Z": "1"}, []))
+
+    def test_environment_file_problems_hide_the_line(self):
+        variables, problems = environment_variables("A=1\nsecret-value-here\n2B=x\n")
+        self.assertEqual(variables, {"A": "1"})
+        self.assertEqual(problems, ["line 2 is not NAME=value", "line 3 is not NAME=value"])
 
     def test_only_needed_files(self):
         self.assertEqual(credential_files({}, {}), {"problems": [], "files": {}})

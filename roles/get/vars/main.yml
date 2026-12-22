@@ -9,10 +9,19 @@ cert_get_put_container_volumes: >-
      + (cert_get_put_secrets | dict2items | selectattr('value')
         | map(attribute='value') | zip(cert_get_put_secrets | dict2items | selectattr('value') | map(attribute='key'))
         | map('join', ':' ~ cert_get_put_container_secrets ~ '/') | map('regex_replace', '$', ':ro,z') | list) }}
+# Where certbot finds each file of cert_get_put_secrets: where the container mounts
+# it, or, with the local runner, where it is on the get host. Use an entry only
+# when the file is there, that is when its value in cert_get_put_secrets is set.
+cert_get_put_certbot_secrets: >-
+  {{ dict(cert_get_put_secrets.keys() | zip(cert_get_put_secrets.keys() | map('regex_replace', '^', cert_get_put_container_secrets ~ '/')))
+     if cert_get_put_runner == 'podman' else cert_get_put_secrets }}
+# The root that certbot writes into the store's renewal files: a store made by one
+# runner is broken for the other.
+cert_get_put_certbot_root: "{{ '/etc/letsencrypt' if cert_get_put_runner == 'podman' else cert_get_put_store }}"
 # Certbot derives the names of a plugin's options from the name of the plugin.
 cert_get_put_dns_arguments: >-
   {{ ['--authenticator=' ~ cert_get_put_dns_plugin]
-     + (['--' ~ cert_get_put_dns_plugin ~ '-credentials=' ~ cert_get_put_container_secrets ~ '/credentials']
+     + (['--' ~ cert_get_put_dns_plugin ~ '-credentials=' ~ cert_get_put_certbot_secrets.credentials]
         if cert_get_put_secrets.credentials else [])
      + (['--' ~ cert_get_put_dns_plugin ~ '-propagation-seconds=' ~ cert_get_put_dns_propagation_seconds]
         if cert_get_put_dns_propagation_seconds | string | length > 0 else []) }}
