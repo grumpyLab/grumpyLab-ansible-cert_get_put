@@ -4,7 +4,7 @@
 
 **Status:** First version; not yet run against a real certificate authority  
 **Intended path:** `README.md`  
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-23  
 **Audience:** Operators, contributors  
 **Scope:** Overview, quick start, example and documentation index
 
@@ -64,10 +64,17 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 
 4. Choose your DNS provider: copy its file from [`examples/providers/`](examples/providers/) next to the list, or [write one](docs/usage.md#choose-a-dns-provider). There is no default.
 
-5. Try it against the staging environment. The examples for Cloudflare and for a DNS server of your own take the secret from this variable:
+5. Give the DNS provider's secret to the shell. The examples for Cloudflare and for a DNS server of your own take it from this variable. **Paste this line alone,** press Enter, then paste the secret and press Enter again. Nothing is shown:
 
    ```bash
    read -rs CERT_GET_PUT_DNS_TOKEN && export CERT_GET_PUT_DNS_TOKEN
+   ```
+
+   With other lines pasted behind it, the shell would take the next line as the secret, and show the real one when you type it.
+
+   Then try it against the staging environment:
+
+   ```bash
    ansible-playbook -i inventory.yml grumpylab.cert_get_put.get --check
    ansible-playbook -i inventory.yml grumpylab.cert_get_put.get
    ```
