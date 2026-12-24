@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "plugins" / "plugin_utils")]
 
 import certificates as logic  # noqa: E402
-from certs import Authority, key_pem, new_key  # noqa: E402
+from certs import Authority, key_pem, new_key, self_signed  # noqa: E402
 
 CA = Authority()
 MINIMAL = {
@@ -392,6 +392,20 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(self.report(new, {"msg": "no TLS answer"})[1]["problem"], "no TLS answer")
         other = {"certificates": [CA.issue(["www.example.com"])[0]]}
         self.assertIn("does not serve", self.report(new, other)[1]["problem"])
+
+    def test_a_certificate_for_another_name(self):
+        right = {"certificates": [CA.issue(["www.example.com"])[0]]}
+        wrong = {"certificates": [self_signed("other.example.com", days=30)[0]]}
+        missing = "the certificate does not cover: www.example.com"
+        # On disk and as served, each on its own.
+        self.assertEqual([row["problem"] for row in self.report(wrong, wrong)], [missing, missing])
+        self.assertEqual([row["problem"] for row in self.report(right, wrong)], [None, missing])
+        self.assertEqual(self.report(wrong, right)[0]["problem"], missing)
+        self.assertEqual(self.report(wrong)[0]["days_left"], 30)
+        # Both faults are named.
+        self.assertEqual(self.report(wrong, check=False, alert_days=31)[0]["problem"], f"{missing}; no more than 31 days left")
+        wildcard = {"certificates": [CA.issue(["*.example.com"])[0]]}
+        self.assertIsNone(self.report(wildcard, check=False)[0]["problem"])
 
 
 if __name__ == "__main__":
