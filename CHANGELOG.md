@@ -17,6 +17,8 @@
 - `put` reads one complete set from the store, so it can run during a renewal.
 - A window must be more than a day shorter than the certificate's lifetime. A certificate that breaks this is not renewed, and the run fails after the others.
 
+- **`check` also fails for a certificate that does not cover every name of its list entry**, as installed or as served. A service's temporary certificate no longer passes while it has enough days left.
+
 ### Added
 
 - **A local runner.** `cert_get_put_runner: local` runs the certbot on the get host's `PATH`, for a get host without Podman such as a toolbox container; `cert_get_put_certbot_command` names it. No timer. `get` refuses a store that the other runner made, or that was moved.

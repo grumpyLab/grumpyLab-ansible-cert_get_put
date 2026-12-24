@@ -12,7 +12,7 @@ Get certificates with certbot in a Podman container, and put them on hosts with 
 
 - **Get** requests or renews from Let's Encrypt, or from any other ACME server, with the DNS-01 challenge. You [choose the DNS provider](docs/usage.md#choose-a-dns-provider): any that certbot has a plugin for. It uses Let's Encrypt's staging environment unless told otherwise, and does nothing when nothing is due: by default, until 21 days are left.
 - **Put** validates each certificate, installs it, reloads the service only when something changed, and restores the previous files if the service fails.
-- **Check** reports the days left on every installed and served certificate.
+- **Check** reports the days left on every installed and served certificate, and one that does not cover the names in the list.
 
 Run them as scheduled jobs, by hand, or from a program that builds machines: the [usage guide](docs/usage.md) explains the options. A renewal that fails is only a warning while enough days are left, and never stops the other certificates. [Choose the numbers](docs/runbook.md#choose-the-numbers) to fit your certificates.
 
@@ -97,7 +97,7 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 | `grumpylab.cert_get_put.put` | Installs on the target hosts, one host at a time |
 | `grumpylab.cert_get_put.put_and_check` | Installs, then checks: the second of two scheduled jobs |
 | `grumpylab.cert_get_put.site` | All three in one run |
-| `grumpylab.cert_get_put.check` | Reports expiry, and fails at the alert threshold |
+| `grumpylab.cert_get_put.check` | Reports expiry and missing names; fails at the alert threshold, or when a name is missing |
 | `grumpylab.cert_get_put.rollback` | Restores the previous files |
 
 ## Security notes

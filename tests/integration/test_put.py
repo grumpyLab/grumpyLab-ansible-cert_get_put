@@ -168,6 +168,10 @@ class PutTest(Case):
         self.inside("rm", "-r", "/var/lib/cert_get_put/installed/app")
         self.inside("systemctl", "restart", "tlsapp")
         self.assertEqual(self.served(), temporary)
+        # It has more days left than the threshold, but clients refuse it, so the check does too.
+        output = self.play("check", ok=False, **self.entry()).output
+        for where in ("/etc/tlsapp/fullchain.pem", "127.0.0.1:8443"):
+            self.assertIn(f"app: {where}: the certificate does not cover: {NAME}", output)
 
         certificate, chain, key = self.authority.issue([NAME])
         self.supply(certificate, chain, key)
@@ -175,6 +179,7 @@ class PutTest(Case):
         self.assertEqual(self.installed()[1], certificate + chain + key)
         self.assertEqual(self.served(), certificate)
         self.assertEqual(self.play("put", **self.entry()).changed[self.target], 0)
+        self.play("check", **self.entry())
 
     def test_10_expiry_check(self):
         self.assertIn("89 days left", self.play("check", **self.entry()).output.replace("90 days left", "89 days left"))

@@ -131,6 +131,7 @@ The jobs do not depend on each other:
 | `put` could not install or a service did not accept it | No | **Yes**, at once |
 | `put_and_check` does not run any more | No | It cannot tell |
 | A service still uses an old certificate (with `tls_check`) | No | **Yes** |
+| A certificate for another name, such as a service's temporary one, or without a name that was added to the list | No | **Yes**, at once |
 | A certificate without targets, only kept in the store | **Yes**, at the threshold | No |
 
 Alert on both jobs. A job that does not run cannot report anything, and nothing else notices a missing `put_and_check`. Let the scheduler report a missed run, or watch the expiry date from outside with your monitoring.

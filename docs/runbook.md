@@ -188,4 +188,5 @@ Remove the entry from the list. Then remove by hand what stays behind:
 | `is open to every user` | Other users can read keys. Correct the mode, and replace the keys if somebody may have read them. |
 | `the store has an older certificate` | `put` reads an old copy of the store. Nothing was replaced; refresh the copy. |
 | `nothing was changed` | `put` rejected the certificate; the reasons follow. Other certificates went on. |
-| `does not serve the installed certificate` | The service was not reloaded, or it uses another file. |
+| `the certificate does not cover: …` | From `check`: the file or the service has a certificate without these names, often a temporary one, because `put` never installed the real one there. Run `put`. If the names were just added to the list, run `get` first. If `does not serve the installed certificate` is there too and nothing is wrong with the installed file, `put` changes nothing: see the next row. From `put`: the store's certificate lacks them; run `get`. |
+| `does not serve the installed certificate` | The service was not reloaded, or it uses another file. `put` reloads it only when a file changes, so reload it by hand, or correct the path. |

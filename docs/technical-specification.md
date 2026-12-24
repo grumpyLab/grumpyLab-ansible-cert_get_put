@@ -82,6 +82,7 @@ Both are compared with the exact time left, not with whole days.
 | The window is too long for the lifetime, or a new certificate is still due | The run fails, after the other certificates |
 | `put` rejects a certificate before it changes anything | The run fails, after the other certificates and hosts |
 | A service does not accept a certificate | It is rolled back, and the run stops there: no further host is touched |
+| `check` finds a certificate, installed or served, at or below the threshold, or one that does not cover every name of its list entry | The run fails, after the other certificates and hosts |
 
 A failed request never touches the certificate in the store or on a target. `get`, `put` and `check` each report at their end. `put_and_check` and `site` report at the very end, so that one problem keeps nothing else from being installed and checked.
 

@@ -353,6 +353,13 @@ def _covers(available, name):
     return name in available or (not name.startswith("*.") and "*." + name.partition(".")[2] in available)
 
 
+def _not_covered(names, certificate):
+    """Say which of the names a certificate does not cover, or return an empty text."""
+    available = _subject_names(certificate)
+    missing = [name for name in names if not _covers(available, name)]
+    return "the certificate does not cover: " + ", ".join(missing) if missing else ""
+
+
 def _key_type(public_key):
     if isinstance(public_key, ec.EllipticCurvePublicKey):
         return "ecdsa"
@@ -513,10 +520,9 @@ def bundle(entry, certificate_pem, chain_pem, key_pem, min_days=1, now=None):
         problems.append("the private key does not match the certificate")
     if entry.get("key_type") and _key_type(leaf.public_key()) != entry["key_type"]:
         problems.append(f"the key type is not {entry['key_type']}")
-    available = _subject_names(leaf)
-    missing = [name for name in entry["names"] if not _covers(available, name)]
-    if missing:
-        problems.append("the certificate does not cover: " + ", ".join(missing))
+    names = _not_covered(entry["names"], leaf)
+    if names:
+        problems.append(names)
     moment = _now(now)
     if leaf.not_valid_before_utc > moment:
         problems.append("the certificate is not valid yet")
@@ -583,10 +589,12 @@ def expiry_report(plans, installed, served, alert_days, now=None):
             found = describe("\n".join(probe["certificates"]), now)
             if not found:
                 problem = "no certificate found"
-            elif _ends_within(_load("\n".join(probe["certificates"]))[0], alert_days, _now(now)):
-                problem = f"no more than {alert_days} days left"
             else:
-                problem = None
+                leaf = _load("\n".join(probe["certificates"]))[0]
+                problem = "; ".join(filter(None, [
+                    _not_covered(plan["certificate"]["names"], leaf),
+                    f"no more than {alert_days} days left" if _ends_within(leaf, alert_days, _now(now)) else "",
+                ])) or None
         rows.append({
             "certificate": plan["id"],
             "where": where,
@@ -601,8 +609,11 @@ def expiry_report(plans, installed, served, alert_days, now=None):
         check = plan["target"]["tls_check"]
         if check:
             in_use = row(plan, f"{check['address']}:{check['port']}", served_probe)
-            if on_disk and in_use and on_disk["fingerprint"] != in_use["fingerprint"] and not rows[-1]["problem"]:
-                rows[-1]["problem"] = "the service does not serve the installed certificate"
+            if on_disk and in_use and on_disk["fingerprint"] != in_use["fingerprint"]:
+                # Beside any other problem: it says that the service needs a reload, and put does none
+                # while the installed files are right.
+                other = "the service does not serve the installed certificate"
+                rows[-1]["problem"] = "; ".join(filter(None, [rows[-1]["problem"], other]))
     return rows
 
 
