@@ -609,8 +609,11 @@ def expiry_report(plans, installed, served, alert_days, now=None):
         check = plan["target"]["tls_check"]
         if check:
             in_use = row(plan, f"{check['address']}:{check['port']}", served_probe)
-            if on_disk and in_use and on_disk["fingerprint"] != in_use["fingerprint"] and not rows[-1]["problem"]:
-                rows[-1]["problem"] = "the service does not serve the installed certificate"
+            if on_disk and in_use and on_disk["fingerprint"] != in_use["fingerprint"]:
+                # Beside any other problem: it says that the service needs a reload, and put does none
+                # while the installed files are right.
+                other = "the service does not serve the installed certificate"
+                rows[-1]["problem"] = "; ".join(filter(None, [rows[-1]["problem"], other]))
     return rows
 
 

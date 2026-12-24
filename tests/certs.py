@@ -31,10 +31,10 @@ def _subject(text):
     return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, text)])
 
 
-def self_signed(name, days):
+def self_signed(name, days, alternative_names=True):
     """Return (certificate, key) PEM texts, as a service makes them for itself before it has a real certificate."""
     key, start = new_key(), datetime.now(timezone.utc) - timedelta(minutes=1)
-    certificate = (
+    builder = (
         x509.CertificateBuilder()
         .subject_name(_subject(name))
         .issuer_name(_subject(name))
@@ -42,10 +42,10 @@ def self_signed(name, days):
         .serial_number(x509.random_serial_number())
         .not_valid_before(start)
         .not_valid_after(start + timedelta(days=days, minutes=2))
-        .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
-        .sign(key, hashes.SHA256())
     )
-    return pem(certificate), key_pem(key)
+    if alternative_names:
+        builder = builder.add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+    return pem(builder.sign(key, hashes.SHA256())), key_pem(key)
 
 
 class Authority:
