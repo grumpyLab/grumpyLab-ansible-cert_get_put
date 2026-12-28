@@ -7,7 +7,7 @@ from __future__ import annotations
 import functools
 
 from ansible.errors import AnsibleFilterError
-from ansible_collections.grumpylab.cert_get_put.plugins.plugin_utils import certificates, credentials
+from ansible_collections.grumpylab.cert_get_put.plugins.plugin_utils import certificates, credentials, paths
 
 
 def _filter(function):
@@ -38,4 +38,5 @@ class FilterModule:
             "cert_path": _filter(certificates.certificate_path),
             "cert_describe": _filter(certificates.describe),
             "cert_expiry_report": _filter(certificates.expiry_report),
+            "cert_timer_directory_problem": _filter(paths.timer_directory_problem),
         }

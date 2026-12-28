@@ -126,6 +126,18 @@ class RenewalTimerTest(TimerCase):
         self.assertNotIn(wrong, result.stdout + result.stderr)
         self.assertNotIn(f"http://{DNS}:8080", result.stdout + result.stderr)
 
+    def test_05_a_wrong_directory_stops_before_a_request(self):
+        """With a certificate that is due, and no certbot started."""
+        listed = self.entries("app", "other")
+        before = self.leave(app=10, other=10)
+        (self.work / "link").symlink_to(self.state / "staging")
+        for wrong in (self.work, self.state, self.state / "custom/timer", self.state / "production/timer", self.work / "link/timer"):
+            result = self.get(ok=False, cert_get_put_timer_enabled=True, cert_get_put_timer_dir=str(wrong), cert_get_put_dns_credentials_file=str(self.work / "credentials"), **listed)
+            self.assertIn("must be a directory of its own", result.output)
+            self.assertNotIn("days are left", result.output)
+            self.assertNotIn("Run certbot", result.output)
+        self.assertEqual({name: self.stored(name) for name in before}, before)
+
 
 class MovedStoreTest(TimerCase):
     """A store that moved to other paths on the same host: nothing is requested again, and both ways to renew work there."""

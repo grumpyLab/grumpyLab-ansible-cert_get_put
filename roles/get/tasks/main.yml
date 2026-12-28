@@ -8,6 +8,10 @@
   ansible.builtin.include_tasks: provider.yml
   when: cert_get_put_wanted | length > 0 or cert_get_put_timer_enabled | bool
 
+- name: Check the timer's directory
+  ansible.builtin.include_tasks: timer_dir.yml
+  when: cert_get_put_timer_enabled | bool
+
 - name: Look at the protection of the store
   ansible.builtin.stat:
     path: "{{ cert_get_put_store }}"
