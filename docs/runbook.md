@@ -127,6 +127,8 @@ To turn it off, set `cert_get_put_timer_enabled: false`, run `systemctl disable 
 
 Do this when a get host is replaced, or when certificates that were requested on a workstation get a permanent home. The store moves as a whole, with the CA account, so nothing is requested again.
 
+For another path on the same host, with the runner `podman`, the steps are the same, without step 3's group: stop the timer, copy the store, set `cert_get_put_state_dir`, and `cert_get_put_timer_dir` if the timer's directory shall not follow, and run `get`. Never run it with the new path before the copy is complete: it would find no certificates there, and request all of them again. With the [local runner](./technical-specification.md#local-runner) a store can't change its path: certbot's own files hold it, and `get` refuses the moved store.
+
 1. Stop everything that runs `get` on the old host, the timer included.
 2. Copy the store. The links and modes must survive, and the files must belong to the user that runs Podman on the new host, here root:
 

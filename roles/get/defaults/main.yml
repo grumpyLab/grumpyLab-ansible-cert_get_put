@@ -45,6 +45,8 @@ cert_get_put_force: false
 # Scheduled renewal on the get host. Needs credentials in files on the get host.
 cert_get_put_timer_enabled: false
 cert_get_put_timer_schedule: "*-*-* 03,15:00:00"
+# What the timer runs: the code that decides, and the certificate list. It holds no secret.
+cert_get_put_timer_dir: "{{ cert_get_put_state_dir }}/timer"
 
 cert_get_put_podman_extra_args: []
 cert_get_put_certbot_extra_args: []

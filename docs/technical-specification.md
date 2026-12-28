@@ -46,6 +46,7 @@ The get host is the one host in the inventory group `cert_get`.
 | `cert_get_put_certbot_command` | `certbot` | The command that the local runner starts: a name on the `PATH`, or a path |
 | `cert_get_put_timer_enabled` | `false` | Install the quadlet and its timer. Only with the runner `podman`. |
 | `cert_get_put_timer_schedule` | `*-*-* 03,15:00:00` | systemd calendar expression |
+| `cert_get_put_timer_dir` | `<cert_get_put_state_dir>/timer` | What the timer runs, on the get host: its program and the certificate list. It holds no secret, and the container sees it read-only. **MUST** be an absolute path of its own: not the state directory or above it, and not in a store of any environment, also not through a link. `get` stops before it requests anything otherwise. A changed path leaves the old directory behind. |
 | `cert_get_put_podman_extra_args`, `cert_get_put_certbot_extra_args` | `[]` | More arguments; they are visible in the process list, so never put a secret in them |
 
 ### Put and check

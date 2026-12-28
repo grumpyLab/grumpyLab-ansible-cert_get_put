@@ -77,7 +77,23 @@ class TimerTest(Case):
     def test_06_second_run_changes_nothing(self):
         self.assertEqual(self.play("get").changed[self.target], 0)
 
-    def test_07_example_units_for_the_controller(self):
+    def test_07_a_timer_directory_of_its_own(self):
+        """The default lies in the state directory; another path is the timer's alone."""
+        self.inside("ln", "-s", "/var/lib/cert_get_put/staging", "/srv/link")
+        for wrong in ("config/timer", "/var/lib/cert_get_put", "/var/lib", "/var/lib/cert_get_put/production/timer", "/var/lib/cert_get_put/staging/timer", "/srv/link/timer", "/srv/../var/lib"):
+            self.assertIn("must be a directory of its own", self.play("get", ok=False, cert_get_put_timer_dir=wrong).output)
+        self.assertEqual(self.inside("stat", "-c", "%a", "/var/lib").stdout.strip(), "755")
+        options = {"cert_get_put_state_dir": "/srv/job/secrets/store", "cert_get_put_timer_dir": "/srv/job/config/timer"}
+        self.play("get", **options)
+        self.assertEqual(self.inside("stat", "-c", "%U %a", "/srv/job/config/timer", "/srv/job/config/timer/certificates.json").stdout, "root 700\nroot 600\n")
+        self.assertNotEqual(self.inside("test", "-e", "/srv/job/secrets/store/timer", check=False).returncode, 0)
+        unit = self.inside("systemctl", "cat", "cert-get-put.service").stdout
+        self.assertIn("/srv/job/secrets/store/production:/etc/letsencrypt:z", unit)
+        self.assertIn("/srv/job/config/timer:/opt/cert_get_put:ro,z", unit)
+        self.assertNotIn("/var/lib/cert_get_put", unit)
+        self.assertEqual(self.play("get", **options).changed[self.target], 0)
+
+    def test_08_example_units_for_the_controller(self):
         """systemd accepts the example. The stand-in for ansible-playbook never runs."""
         self.inside("install", "-m", "0755", "/bin/true", "/usr/bin/ansible-playbook")
         units = sorted(path.name for path in (ROOT / "examples/systemd").iterdir())

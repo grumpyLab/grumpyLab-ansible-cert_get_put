@@ -1,0 +1,22 @@
+---
+# The container sees the whole directory, and timer.yml closes it. So it must hold
+# neither a store nor the state directory. Asked before anything is requested.
+- name: Follow the links to the timer's directory and the stores
+  ansible.builtin.command:
+    argv: "{{ ['realpath', '--canonicalize-missing', '--', cert_get_put_timer_dir, cert_get_put_state_dir] + cert_get_put_timer_stores }}"
+  become: "{{ cert_get_put_get_become }}"
+  register: cert_get_put_timer_paths
+  changed_when: false
+  check_mode: false
+
+- name: Stop when the timer's directory could hold a key
+  ansible.builtin.assert:
+    that: problem | length == 0
+    fail_msg: >-
+      cert_get_put_timer_dir must be a directory of its own on the get host, but {{ problem }}:
+      {{ cert_get_put_timer_dir }}. Nothing was requested or changed.
+    quiet: true
+  vars:
+    problem: >-
+      {{ cert_get_put_timer_dir | grumpylab.cert_get_put.cert_timer_directory_problem(
+           cert_get_put_state_dir, cert_get_put_timer_stores, cert_get_put_timer_paths.stdout_lines) }}
