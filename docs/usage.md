@@ -2,7 +2,7 @@
 
 **Status:** Active; tested in containers, not yet against a real certificate authority  
 **Intended path:** `docs/usage.md`  
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-28  
 **Audience:** New and current operators  
 **Scope:** The ways to use this collection, and how to choose between them
 
@@ -19,6 +19,7 @@ This guide helps you decide. The commands are in the [runbook](./runbook.md), ev
 | Renewed certificates while the controller is off | [The timer on the get host](#the-timer-on-the-get-host) | Only fetches |
 | Certificates, but not their installation | [Only get](#only-get) | |
 | To install certificates from another CA | [Only put](#only-put) | No DNS credentials, no get host |
+| A certificate on a Synology NAS | [A Synology NAS](#a-synology-nas) | Not yet tried on a real one |
 
 ## Where things run
 
@@ -286,6 +287,30 @@ cert_get_put_certificates:
 ```
 
 Validation, rollback and `check` are the same. Renewal is up to the supplier, so `check` is what warns you: schedule `put_and_check`. Both sources can be mixed in one list.
+
+## A Synology NAS
+
+`put` installs on a Synology NAS over SSH, with the login that Ansible uses there. It needs no account of DSM's Web API.
+
+```yaml
+cert_get_put_certificates:
+  - name: nas
+    names: [nas01.example.com]
+    targets:
+      - hosts: [nas01.example.com]
+        method: synology
+        tls_check: {port: 5001}
+```
+
+**Once, before the first run**
+- The login **has to** be able to become root with `sudo`, without a prompt. DSM lets only members of the group `administrators` in over SSH. Whoever has that login's key can do everything on the NAS, so protect it accordingly.
+- Ansible needs Python 3.9 or later on the NAS. If DSM's own is older, install Synology's Python package and set `ansible_python_interpreter` for this host to its path.
+
+**The first run** adds the certificate to DSM's list, and fails at its end because no service uses it yet. Assign it in Control Panel, Security, Certificate, Settings, and run `put` again. Later renewals keep the assignment. For a new NAS, `default: true` on the target saves this step.
+
+**Do the first run in a quiet hour.** DSM may restart its web server after an import. Synology documents neither the import nor what else restarts, and nobody has tried this method on a real NAS yet.
+
+**The way back:** `rollback` returns to the previous certificate. The certificate that the NAS came with stays in the list and is never touched, so it can be chosen again in the same place.
 
 ## Keep your configuration in your own repository
 

@@ -2,7 +2,7 @@
 
 **Status:** Proposed baseline  
 **Intended path:** `docs/technical-specification.md`  
-**Last updated:** 2026-12-21  
+**Last updated:** 2026-12-28  
 **Audience:** Operators, contributors  
 **Scope:** Settings, behavior, secret handling, extension points and tests
 
@@ -61,6 +61,7 @@ The get host is the one host in the inventory group `cert_get`.
 | `cert_get_put_allow_staging` | `false` | Allow staging certificates on targets |
 | `cert_get_put_backup_dir` | `/var/lib/cert_get_put/installed` | Previous files, on each target |
 | `cert_get_put_settle_seconds` | `2` | Wait after a reload or restart before checking the service |
+| `cert_get_put_synology_wait_seconds` | `60` | How long a Synology NAS may take after an import until its port shows the certificate |
 
 `cert_get_put_hosts` and `cert_get_put_serial` change the hosts (`all`) and the batch size (`1`) of the plays. Ansible reads them before it knows any host, so pass them with `-e`. `--limit` also works.
 
@@ -144,6 +145,19 @@ An install is *pending* from step 3 until step 4 succeeds. A run that was interr
 
 Directories are created but not rolled back. Only the last accepted set is kept.
 
+### Put on a Synology NAS
+
+The method `synology` takes the same steps, with an import in place of step 4's reload:
+
+- **The files** go into `/var/lib/cert_get_put/synology/<id>/`, which only root can open. The previous set, the pending state and `rollback` work on them as for any other target.
+- **The import** calls DSM's own program, `synowebapi`, as root on the NAS: `SYNO.Core.Certificate.CRT` `list` and `SYNO.Core.Certificate` `import`. It finds the certificate by its description, and stops when two have it. DSM gets copies, which are removed afterwards. No key is on a command line, and what DSM prints is never shown, only the number of an error.
+- **Whether there is something to do** is asked of DSM as well. A certificate that somebody changed there comes back at the next run.
+- **Services:** DSM decides which certificate a service uses. A renewal keeps that. A first import is assigned to nothing, unless the target has `default: true`; then `put` accepts it, asks no port, and fails at its end with what to do in Control Panel. The other certificates and hosts go on.
+- **`tls_check`** waits up to `cert_get_put_synology_wait_seconds`, because DSM may restart its web server by itself after it has answered.
+- **After a failure** the previous certificate is imported again. After a failed first import there is none: the files are removed, and a certificate that DSM took in spite of the failure stays in its list.
+
+**Limits.** Synology documents neither the program nor the import, so an update of DSM may change them. The import then fails, and DSM keeps the certificate that it has. The method was tested with a stand-in for the program, and **not yet on a real NAS**. Ansible needs Python 3.9 or later on the target. DSM's own may be older; then install Synology's Python package, and set `ansible_python_interpreter` for this host.
+
 ## Secrets
 
 ### Credentials
@@ -173,6 +187,7 @@ This covers the DNS provider's credentials and the key for external account bind
 | Controller: memory | | During `put` |
 | Controller and target: Ansible's temporary files | `0600`, in `0700` directories | One task; with `pipelining = True` there are none |
 | Target: the path in the list | As listed; never open to every user | Until replaced |
+| Synology NAS: `/var/lib/cert_get_put/synology/<id>/`, and DSM's own folder of certificates | `0600`, in a `0700` directory; as DSM sets it | Until replaced |
 | Target: `<backup dir>/<id>/previous/` | `0600`, in a `0700` directory | Until the next install |
 
 The [usage guide](./usage.md#the-path-of-a-key) shows which setting controls each place.
@@ -185,7 +200,7 @@ Keys are never written to a file of their own on the controller. Turn on `pipeli
 
 - **A DNS provider** is settings only: a certbot plugin and an image that holds it. Add a file to `examples/providers/`.
 - **A source** is a task file `roles/put/tasks/source_<type>.yml` that sets `cert_get_put_certificate_pem`, `cert_get_put_chain_pem` and `cert_get_put_key_pem`, or the reason in `cert_get_put_rejection` when it has no certificate.
-- **An install method** is a task file `roles/put/tasks/method_<name>.yml` that receives the validated `cert_get_put_bundle`. It **MUST** change nothing when nothing differs, **MUST** support check mode, and **MUST** return to the previous certificate on failure. A device with an API would be one.
+- **An install method** is a task file `roles/put/tasks/method_<name>.yml` that receives the validated `cert_get_put_bundle`. It **MUST** change nothing when nothing differs, **MUST** support check mode, and **MUST** return to the previous certificate on failure. `method_synology.yml` is an example for a device that keeps certificates itself.
 
 Both are registered in `plugins/plugin_utils/certificates.py`, which also checks their keys.
 
@@ -200,8 +215,8 @@ Both are registered in `plugins/plugin_utils/certificates.py`, which also checks
 | `test-integration` | The playbooks, against local containers |
 | `secret-scan` | Git history and staged files |
 
-The integration tests contact no CA and no DNS provider. Get runs the pinned certbot images on a Podman network without a route out, against [Pebble](https://github.com/letsencrypt/pebble) (an ACME server for tests) and two DNS providers: a fake Cloudflare API, and a BIND server that takes signed updates. With BIND, Pebble really looks up the DNS record, and requires external account binding. Put runs against a Debian 13 container with systemd. To test renewal, a certificate of a chosen age takes the place of the one in the store, and the timer's generated command runs on that store. `get` runs without root on the machine that runs the tests, which is Linux in GitHub Actions and may be macOS elsewhere. The local runner's get host is a container of the pinned Cloudflare image on the same network, without Podman, so that certbot runs from its `PATH`. The first run downloads images, Python packages and one Ansible collection.
+The integration tests contact no CA and no DNS provider. Get runs the pinned certbot images on a Podman network without a route out, against [Pebble](https://github.com/letsencrypt/pebble) (an ACME server for tests) and two DNS providers: a fake Cloudflare API, and a BIND server that takes signed updates. With BIND, Pebble really looks up the DNS record, and requires external account binding. Put runs against a Debian 13 container with systemd, and for the method `synology` against one with a stand-in for DSM's program, which follows what published scripts say about the real one. To test renewal, a certificate of a chosen age takes the place of the one in the store, and the timer's generated command runs on that store. `get` runs without root on the machine that runs the tests, which is Linux in GitHub Actions and may be macOS elsewhere. The local runner's get host is a container of the pinned Cloudflare image on the same network, without Podman, so that certbot runs from its `PATH`. The first run downloads images, Python packages and one Ansible collection.
 
 Every integration run also checks that no key and no credential appears in the output at `-vvv`.
 
-Not covered: a real CA, a start by the timer itself, the API of a real DNS provider, SELinux in enforcing mode on a target, and Linux distributions other than Debian 13.
+Not covered: a real CA, a start by the timer itself, the API of a real DNS provider, a real Synology NAS, SELinux in enforcing mode on a target, and Linux distributions other than Debian 13.

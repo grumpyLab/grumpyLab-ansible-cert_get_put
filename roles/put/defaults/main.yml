@@ -20,5 +20,7 @@ cert_get_put_min_days: 1
 cert_get_put_allow_staging: false
 # Where each host keeps the files replaced by the last install.
 cert_get_put_backup_dir: /var/lib/cert_get_put/installed
+# Seconds that a Synology NAS has after an import until its port must show the certificate.
+cert_get_put_synology_wait_seconds: 60
 # Seconds to wait after a reload or restart before checking the service.
 cert_get_put_settle_seconds: 2

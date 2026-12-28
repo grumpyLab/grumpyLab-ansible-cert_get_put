@@ -2,7 +2,7 @@
 
 **Status:** Proposed baseline  
 **Intended path:** `docs/data-specification.md`  
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-28  
 **Audience:** Operators, contributors  
 **Scope:** The format of the certificate list, `cert_get_put_certificates`
 
@@ -40,7 +40,7 @@ The list is checked before anything else happens. Unknown keys are errors, every
 |---|---|---|---|
 | `hosts` | yes | | Inventory host or group names |
 | `id` | no | | Tells two targets of one certificate apart when both cover the same host |
-| `method` | no | `file` | How to install; `file` is the only method today |
+| `method` | no | `file` | How to install: `file`, or `synology` for a [Synology NAS](#a-synology-nas) |
 | `directories` | no | `[]` | Directories to create first: `path`, `owner` (`root`), `group` (`root`), `mode` (`"0755"`) |
 | `files` | yes | | Files to write, below |
 | `services` | no | `[]` | systemd units to apply the certificate with: `name`, and `action`: `reload` or `restart` |
@@ -62,3 +62,14 @@ Choose `restart` for a service that reads its certificate only at start, and `re
 Each target needs a `certificate`, `fullchain` or `combined` file. To let a service read its key without root, give the key the service's group and the mode `"0640"`.
 
 Files that an entry no longer lists stay on the host; remove them by hand.
+
+### A Synology NAS
+
+With `method: synology`, DSM imports the certificate into its own list, as Control Panel does. `directories`, `files` and `services` are not allowed then. `hosts`, `id` and `tls_check` stay, and there are two more keys:
+
+| Key | Required | Default | Meaning |
+|---|---|---|---|
+| `description` | no | The entry's name, with the target's `id` if it has one | Marks the certificate in DSM's list: letters, digits, spaces and `._()-`, 63 characters at most. A certificate that has this description already **is replaced**, also one that was imported by hand; no other is touched. **MUST** be used once per host. |
+| `default` | no | `false` | Also make it the default certificate of the NAS. For a new NAS, so that its web interface uses the certificate without a step by hand. |
+
+The source **MUST** supply a chain. Set `tls_check` to a port that uses this certificate, such as `5001` for DSM's web interface.

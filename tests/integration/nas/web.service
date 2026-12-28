@@ -1,0 +1,10 @@
+[Unit]
+Description=The web interface of the stand-in NAS
+
+[Service]
+ExecStart=/usr/local/bin/web
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target
