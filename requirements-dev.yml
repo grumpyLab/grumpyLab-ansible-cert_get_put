@@ -1,5 +1,8 @@
 ---
 # Used only by the integration tests, to reach their target container.
 collections:
-  - name: containers.podman
-    version: ">=1.16.0,<2.0.0"
+  # containers.podman 1.21.2, from the project's own repository at that version's full commit, so that the tests don't
+  # need Ansible Galaxy. For a newer version, change the number here and the commit together.
+  - name: https://github.com/containers/ansible-podman-collections.git
+    type: git
+    version: ce4ffb26664ff016927abe6e1afa2f7aa1957d2d
