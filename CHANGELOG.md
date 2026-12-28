@@ -28,6 +28,7 @@
 - `cert_get_put_renew_before_days` (default `21`) and `cert_get_put_defer_failures` (default `false`).
 - The playbook `put_and_check`, for a setup with two scheduled jobs: `get` by day, `put_and_check` by night. Example systemd units for both.
 - `cert_get_put_pickup_host`, `cert_get_put_pickup_dir` and `cert_get_put_pickup_become`: where `put` picks up certificates. The defaults are where `get` leaves them, as before.
+- `cert_get_put_timer_dir`: where the timer's program and list are. The default is the place they had, `timer` in the state directory.
 - `cert_get_put_files_only` (default `false`): install the files before a service is set up, without a step by hand.
 - A [usage guide](docs/usage.md).
 - First version: the `get`, `put`, `check` and `rollback` playbooks, one certificate list, and an optional renewal timer.

@@ -25,8 +25,6 @@ cert_get_put_dns_arguments: >-
         if cert_get_put_secrets.credentials else [])
      + (['--' ~ cert_get_put_dns_plugin ~ '-propagation-seconds=' ~ cert_get_put_dns_propagation_seconds]
         if cert_get_put_dns_propagation_seconds | string | length > 0 else []) }}
-# What the timer runs: the code that decides, and the renewal windows.
-cert_get_put_timer_dir: "{{ cert_get_put_state_dir }}/timer"
 cert_get_put_container_tmpfs:
   - /var/lib/letsencrypt
   - /var/log/letsencrypt

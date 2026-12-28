@@ -1,4 +1,14 @@
 ---
+- name: Check the timer's directory
+  ansible.builtin.assert:
+    that:
+      - cert_get_put_timer_dir is match('/')
+      - cert_get_put_timer_dir | normpath != cert_get_put_state_dir | normpath
+      - not (cert_get_put_timer_dir | normpath ~ '/').startswith(cert_get_put_store | normpath ~ '/')
+    fail_msg: >-
+      cert_get_put_timer_dir must be an absolute path of its own: not the state directory itself, and not in a store.
+    quiet: true
+
 - name: Check the credentials files for the timer
   ansible.builtin.stat:
     path: "{{ item }}"

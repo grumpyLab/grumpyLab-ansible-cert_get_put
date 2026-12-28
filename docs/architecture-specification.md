@@ -58,7 +58,7 @@ Get and Put meet only at the store, and **MUST** work as separate jobs: neither 
 - The **get host** holds every private key it obtained and, during a run, the credentials of the DNS provider. It is the most sensitive part.
 - The **controller** holds keys in memory while it installs them.
 - A **target** receives only the keys that the list assigns to it.
-- The **container** sees only its store and the credentials. It **MUST** run without capabilities and with a read-only root file system.
+- The **container** sees only its store, the credentials and, in a run of the timer, the timer's program and the certificate list. It can write to the store alone. It **MUST** run without capabilities and with a read-only root file system.
 
 ## Decisions
 
