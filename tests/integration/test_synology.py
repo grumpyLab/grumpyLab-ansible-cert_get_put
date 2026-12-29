@@ -375,11 +375,58 @@ class SynologyTest(Case):
         self.fails("no service of the NAS uses it", **self.entry(default=True))
         self.assertEqual((self.default(), self.served()), ("factory", self.factory))
 
-    def test_24_the_factory_certificate_was_never_touched(self):
+    def after_a_failed_first_import(self, keep_factory):
+        """The note is left, and then the owner makes a certificate of their own the default."""
+        self.fresh()
+        self.supply()
+        self.behave("stuck")
+        self.fails("The default certificate is again 'cn-factory'", **self.entry(default=True))
+        self.behave()
+        self.assertEqual(self.inside("cat", f"{OURS}/default-before").stdout, "factory")
+        certificate, key = self_signed("owner.example.net", days=300)
+        type(self).secrets = self.secrets | {key.splitlines()[1]}
+        for part, text in (("cert", certificate), ("fullchain", certificate), ("privkey", key)):
+            self.write(f"{ARCHIVE}/owner/{part}.pem", text)
+        self.save({**self.info(), "owner": {"desc": "mine", "services": []}})
+        self.write(f"{ARCHIVE}/DEFAULT", "owner")
+        self.assign("owner")
+        if not keep_factory:
+            info = self.info()
+            del info["factory"]
+            self.save(info)
+            self.inside("mv", f"{ARCHIVE}/factory", "/run/factory")
+        return certificate
+
+    def test_24_the_owners_choice_after_a_failed_first_import_survives_the_next_failure(self):
+        certificate = self.after_a_failed_first_import(keep_factory=True)
+        for default in (True, False):  # also when the option has left the list meanwhile
+            with self.subTest(default=default):
+                self.supply()
+                self.behave("refuse")
+                self.fails("error 5510", **self.entry(default=default))
+                self.assertEqual((self.default(), self.served()), ("owner", certificate))
+        self.behave()
+        self.fails("no service of the NAS uses it", **self.entry(default=True))
+        self.assertEqual((self.default(), self.served()), ("owner", certificate))
+
+    def test_25_a_certificate_in_the_place_of_the_nass_own_stays_the_default(self):
+        certificate = self.after_a_failed_first_import(keep_factory=False)
+        self.supply()
+        self.behave("refuse")
+        self.fails("error 5510", **self.entry(default=True))
+        self.assertEqual((self.default(), self.served()), ("owner", certificate))
+        self.behave()
+        self.fails("no service of the NAS uses it", **self.entry(default=True))
+        self.assertEqual((self.default(), self.served()), ("owner", certificate))
+        self.assertEqual(self.inside("ls", "-A", OURS).stdout.split(), ["cert.pem", "chain.pem", "privkey.pem"])
+        self.inside("mv", "/run/factory", f"{ARCHIVE}/factory")
+        self.fresh()
+
+    def test_26_the_factory_certificate_was_never_touched(self):
         self.assertEqual(self.inside("cat", f"{ARCHIVE}/factory/cert.pem").stdout, self.factory)
         self.assertEqual(self.info()["factory"]["desc"], "")
 
-    def test_25_another_host_is_told_so(self):
+    def test_27_another_host_is_told_so(self):
         self.inside("mv", "/usr/syno/bin/synowebapi", "/usr/syno/bin/away")
         self.supply()
         self.fails("is this a Synology NAS?")

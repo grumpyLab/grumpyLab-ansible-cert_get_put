@@ -18,7 +18,8 @@ options:
       - V(present) imports the files of O(directory).
       - V(kept) copies DSM's certificate with this description into O(directory), when nothing is there yet. Somebody imported it by hand,
         and it would otherwise be lost with the first import.
-      - V(default_returned) makes the certificate the default again that was it before an import with O(default=true).
+      - V(default_returned) makes the certificate the default again that was it before an import with O(default=true). When the default
+        is neither that one nor ours, the owner of the NAS has chosen it since, and it stays.
       - V(accepted) forgets which one that was.
     type: str
     choices: [present, kept, default_returned, accepted]
@@ -239,13 +240,15 @@ class Certificate:
         entries = read_list(self.module)
         entry = find(entries, self.description)
         others = [item for item in entries if item is not entry]
-        # With a note the first import never came to its end, so this is still the first one.
-        first = entry is None or os.path.exists(self.note)
-        take = self.default and first and len(others) == 1 and not (entry and entry.get("is_default"))
+        # With a note the first import never came to its end, so this is still the first one, unless the owner has put another
+        # certificate in the place of the NAS's own meanwhile.
+        before = read(self.note).strip()
+        first = [item["id"] for item in others] == [before] if before else entry is None and len(others) == 1
+        take = self.default and first and not (entry and entry.get("is_default"))
         same = bool(entry and wanted and leaf(self.archived(entry)) == wanted)
         if (same and not take) or self.module.check_mode:
             return self.report(not same or take, entry)
-        if take and not os.path.exists(self.note):
+        if take and not before:
             write(self.note, others[0]["id"])
         # A certificate that is the default would lose that without the word: published scripts send it again each time.
         import_files(self.module, entry, self.description, self.directory, take or bool(entry and entry.get("is_default")))
@@ -272,7 +275,12 @@ class Certificate:
         before = read(self.note).strip()
         if not before:
             return {"changed": False}
-        [entry] = [item for item in read_list(self.module) if item["id"] == before] or [None]
+        entries = read_list(self.module)
+        ours = find(entries, self.description)
+        now = [item["id"] for item in entries if item.get("is_default")]
+        if now and now[0] not in (before, ours and ours["id"]):
+            return {"changed": False}  # the owner has chosen another one since
+        [entry] = [item for item in entries if item["id"] == before] or [None]
         if entry is None:
             raise DsmError(f"the certificate that was the default before (number {before}) is no longer in DSM's list")
         if not entry.get("is_default"):
