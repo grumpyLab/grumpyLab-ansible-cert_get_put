@@ -140,6 +140,52 @@ class ListTest(unittest.TestCase):
             logic.for_host(listed, "web01", [])
 
 
+class SynologyTargetTest(unittest.TestCase):
+    """The method "synology" has keys of its own. What the other steps read of a target has the same form as for "file"."""
+
+    @staticmethod
+    def nas(**changes):
+        return {"hosts": ["nas01"], "method": "synology", **changes}
+
+    def problems(self, **changes):
+        with self.assertRaises(logic.CertificateListError) as caught:
+            logic.normalize([entry(targets=[self.nas(**changes)])])
+        return "\n".join(caught.exception.problems)
+
+    def test_defaults(self):
+        item = logic.normalize([entry(targets=[self.nas(tls_check={"port": 5001})])])[0]["targets"][0]
+        self.assertEqual((item["description"], item["default"], item["services"]), ("www", False, []))
+        self.assertEqual(item["tls_check"], {"port": 5001, "address": "127.0.0.1", "server_name": "www.example.com"})
+        folder = "/var/lib/cert_get_put/synology/www"
+        self.assertEqual(item["directories"], [{"path": folder, "owner": "root", "group": "root", "mode": "0700"}])
+        self.assertEqual([(file["content"], file["path"], file["mode"]) for file in item["files"]],
+                         [("certificate", f"{folder}/cert.pem", "0644"), ("chain", f"{folder}/chain.pem", "0644"), ("key", f"{folder}/privkey.pem", "0600")])
+        self.assertEqual(logic.certificate_path(item), f"{folder}/cert.pem")
+
+    def test_the_id_is_in_the_folder_and_the_description(self):
+        item = logic.normalize([entry(targets=[self.nas(id="web")])])[0]["targets"][0]
+        self.assertEqual((item["description"], item["directories"][0]["path"]), ("www-web", "/var/lib/cert_get_put/synology/www-web"))
+        self.assertEqual(logic.normalize([entry(targets=[self.nas(id="web", description="My NAS (web)")])])[0]["targets"][0]["description"], "My NAS (web)")
+
+    def test_the_keys_of_one_method_are_unknown_to_the_other(self):
+        for key, value in (("files", []), ("directories", []), ("services", [])):
+            self.assertIn(f"unknown key '{key}'", self.problems(**{key: value}))
+        for key, value in (("description", "x"), ("default", True)):
+            with self.assertRaisesRegex(logic.CertificateListError, f"unknown key '{key}'"):
+                logic.normalize([entry(targets=[target(**{key: value})])])
+
+    def test_values(self):
+        for description in ("", " x", 'a"b', "a\nb", "x" * 64, 5):
+            self.assertIn("'description'", self.problems(description=description))
+        self.assertIn("'default' must be true or false", self.problems(default="yes"))
+
+    def test_two_certificates_cannot_share_a_description(self):
+        """DSM knows them by it alone, so one would replace the other at every run."""
+        listed = logic.normalize([entry(targets=[self.nas(description="web")]), entry(name="other", targets=[self.nas(description="web")])])
+        with self.assertRaisesRegex(logic.CertificateListError, "the description 'web' on 'nas01' is already used by www"):
+            logic.for_host(listed, "nas01", [])
+
+
 class WindowTest(unittest.TestCase):
     """The renewal window and the alert threshold as settings."""
 

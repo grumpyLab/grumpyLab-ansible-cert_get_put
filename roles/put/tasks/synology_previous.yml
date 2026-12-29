@@ -1,0 +1,23 @@
+---
+# Imports the files that lie in our folder, the previous ones, and waits until the port presents them. It looks at what DSM
+# has, so it can be repeated after a run that failed or was killed here.
+- name: Read the previous certificate
+  grumpylab.cert_get_put.certificate_probe:
+    path: "{{ cert_get_put_plan.target | grumpylab.cert_get_put.cert_path }}"
+  become: true
+  register: cert_get_put_previous
+
+- name: Import the previous certificate
+  grumpylab.cert_get_put.synology_certificate:
+    description: "{{ cert_get_put_plan.target.description }}"
+    directory: "{{ cert_get_put_plan.target.directories[0].path }}"
+  become: true
+  register: cert_get_put_imported
+
+- name: Ask the port for it
+  ansible.builtin.include_tasks: synology_port.yml
+  vars:
+    cert_get_put_expected: "{{ (cert_get_put_previous.certificates[0] | grumpylab.cert_get_put.cert_describe).fingerprint }}"
+  when:
+    - cert_get_put_plan.target.tls_check is not none
+    - cert_get_put_imported.in_use

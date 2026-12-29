@@ -79,6 +79,8 @@ class Case(unittest.TestCase):
 
     name = ""
     target = ""
+    # The directory with the target's Containerfile, and the name of the image.
+    target_directory, target_image = "target", TARGET_IMAGE
     # Off for most tests, so that they also cover Ansible's temporary files. A long
     # test turns it on: Podman keeps a process for minutes after every `exec`, and
     # they can use up the memory of a small Podman machine.
@@ -94,10 +96,10 @@ class Case(unittest.TestCase):
 
     @classmethod
     def start_target(cls):
-        podman("build", "--quiet", "--tag", TARGET_IMAGE, ROOT / "tests/integration/target")
+        podman("build", "--quiet", "--tag", cls.target_image, ROOT / "tests/integration" / cls.target_directory)
         remove(cls.target)
         cls.addClassCleanup(clean_up, "rm", "--force", "--time=0", "--ignore", cls.target)
-        podman("run", "--detach", "--name", cls.target, "--systemd=always", "--network=none", TARGET_IMAGE)
+        podman("run", "--detach", "--name", cls.target, "--systemd=always", "--network=none", cls.target_image)
         for _ in range(60):
             state = cls.inside("systemctl", "is-system-running", check=False).stdout.strip()
             if state in ("running", "degraded"):

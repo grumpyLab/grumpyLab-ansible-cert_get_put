@@ -2,7 +2,7 @@
 
 **Status:** Proposed baseline  
 **Intended path:** `docs/architecture-specification.md`  
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-28  
 **Audience:** Operators, contributors  
 **Scope:** Goals, principles, components and trust boundaries
 
@@ -51,7 +51,7 @@ Get and Put meet only at the store, and **MUST** work as separate jobs: neither 
 3. **All or nothing.** The files of one install succeed or are restored together.
 4. **One host at a time.** An install stops at the first host where a service does not accept a certificate. A certificate that is rejected before anything changed stops no other.
 5. **Alert when it matters.** A failed renewal is a warning while enough days are left, and an error after that.
-6. **Few requirements.** Targets need Python and systemd, nothing more.
+6. **Few requirements.** Targets need Python and systemd, nothing more. A Synology NAS needs Python only.
 
 ## Trust boundaries
 

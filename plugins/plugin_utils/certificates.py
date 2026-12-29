@@ -23,7 +23,12 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 # Extension points: a new source or install method is added here and as a task
 # file roles/put/tasks/source_<type>.yml or roles/put/tasks/method_<name>.yml.
 SOURCE_TYPES = ("certbot", "files")
-METHODS = ("file",)
+METHODS = ("file", "synology")
+
+# Where the method "synology" keeps the files that it imports, one directory per install. The NAS itself keeps a
+# certificate elsewhere, in its own list.
+SYNOLOGY_DIRECTORY = "/var/lib/cert_get_put/synology"
+SYNOLOGY_FILES = (("certificate", "cert.pem", "0644"), ("chain", "chain.pem", "0644"), ("key", "privkey.pem", "0600"))
 
 KEY_TYPES = ("ecdsa", "rsa")
 ACTIONS = ("reload", "restart")
@@ -33,6 +38,7 @@ CONTENTS = ("certificate", "chain", "fullchain", "key", "combined")
 
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]*(\.[a-z0-9_-]+)*$")
 DNS_PATTERN = re.compile(r"^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+(?![0-9]+$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+DESCRIPTION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,62}$")
 ACCOUNT_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*\$?$")
 UNIT_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9:_.@\\-]*$")
 MODE_PATTERN = re.compile(r"^0?[0-7]{3}$")
@@ -148,8 +154,25 @@ def _source(value, where, problems):
     return source
 
 
-def _target(value, where, problems, names):
-    reader = _Reader(value, where, problems, ("hosts", "id", "method", "directories", "files", "services", "tls_check"))
+def _synology(reader, target, name):
+    """The keys of the method "synology", and the files that it writes, in the form that every method has."""
+    identity = _identity(name, target["id"])
+    target["description"] = reader.string("description", default=identity or "unnamed", pattern=DESCRIPTION_PATTERN)
+    target["default"] = reader.value.get("default", False)
+    if not isinstance(target["default"], bool):
+        reader.problem("'default' must be true or false")
+    directory = f"{SYNOLOGY_DIRECTORY}/{identity}"
+    target["directories"] = [{"path": directory, "owner": "root", "group": "root", "mode": "0700"}]
+    target["files"] = [
+        {"content": content, "path": f"{directory}/{file}", "owner": "root", "group": "root", "mode": mode}
+        for content, file, mode in SYNOLOGY_FILES
+    ]
+
+
+def _target(value, where, problems, names, name):
+    synology = isinstance(value, dict) and value.get("method") == "synology"
+    own = ("description", "default") if synology else ("directories", "files", "services")
+    reader = _Reader(value, where, problems, ("hosts", "id", "method", "tls_check", *own))
     target = {
         "id": reader.string("id", pattern=ID_PATTERN) if "id" in reader.value else None,
         "method": reader.string("method", default="file", choices=METHODS),
@@ -164,6 +187,8 @@ def _target(value, where, problems, names):
             target["hosts"].append(str(host))
         else:
             reader.problem("'hosts' must hold inventory host or group names")
+    if synology:
+        _synology(reader, target, name)
 
     for index, item in enumerate(reader.list("directories")):
         entry = _Reader(item, f"{where}.directories[{index}]", problems, ("path", "owner", "group", "mode"))
@@ -174,7 +199,7 @@ def _target(value, where, problems, names):
             "mode": entry.mode(default="0755"),
         })
 
-    for index, item in enumerate(reader.list("files", required=True)):
+    for index, item in enumerate([] if synology else reader.list("files", required=True)):
         entry = _Reader(item, f"{where}.files[{index}]", problems, ("content", "path", "owner", "group", "mode"))
         content = entry.string("content", choices=CONTENTS)
         private = content in KEY_CONTENTS
@@ -245,7 +270,7 @@ def normalize(certificates, inventory=None):
             "renew_before_days": reader.integer("renew_before_days", 1, 365),
             "source": source,
             "targets": [
-                _target(item, f"{where}.targets[{position}]", problems, names)
+                _target(item, f"{where}.targets[{position}]", problems, names, name)
                 for position, item in enumerate(reader.list("targets"))
             ],
         })
@@ -300,6 +325,11 @@ def renewal_windows(certificates, renew_before_days, alert_days):
     return result
 
 
+def _identity(name, identifier):
+    """What tells the installs on one host apart: the entry's name, and the target's id if it has one."""
+    return "-".join(part for part in (name, identifier) if part)
+
+
 def for_host(certificates, host, groups):
     """Return one install plan per target of a normalized list that covers this host."""
     membership = {host, "all", *groups}
@@ -307,11 +337,12 @@ def for_host(certificates, host, groups):
     problems = []
     ids = set()
     paths = {}
+    descriptions = {}
     for entry in certificates:
         for target in entry["targets"]:
             if not membership & set(target["hosts"]):
                 continue
-            identity = "-".join(part for part in (entry["name"], target["id"]) if part)
+            identity = _identity(entry["name"], target["id"])
             if identity in ids:
                 problems.append(f"{entry['name']}: two targets cover host '{host}'; give one of them a different 'id'")
             ids.add(identity)
@@ -319,6 +350,11 @@ def for_host(certificates, host, groups):
                 if item["path"] in paths:
                     problems.append(f"{identity}: '{item['path']}' on '{host}' is already used by {paths[item['path']]}")
                 paths[item["path"]] = identity
+            if target["method"] == "synology":
+                description = target["description"]
+                if description in descriptions:
+                    problems.append(f"{identity}: the description '{description}' on '{host}' is already used by {descriptions[description]}")
+                descriptions[description] = identity
             plans.append({"id": identity, "certificate": {k: v for k, v in entry.items() if k != "targets"}, "target": target})
     if problems:
         raise CertificateListError(problems)

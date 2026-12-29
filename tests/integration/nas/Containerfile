@@ -1,0 +1,13 @@
+# A throwaway host that plays a Synology NAS: a stand-in for DSM's program, its folder
+# of certificates, and a web server that shows the certificate that is assigned to it.
+FROM docker.io/library/debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+RUN apt-get update \
+ && apt-get install --yes --no-install-recommends systemd systemd-sysv dbus python3 sudo procps \
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /usr/syno/bin /usr/syno/etc/certificate/_archive
+COPY synowebapi.py /usr/syno/bin/synowebapi
+COPY web.py /usr/local/bin/web
+COPY web.service /etc/systemd/system/web.service
+RUN chmod 0755 /usr/syno/bin/synowebapi /usr/local/bin/web && systemctl enable web.service
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]

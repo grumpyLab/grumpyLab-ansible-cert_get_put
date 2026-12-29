@@ -2,7 +2,7 @@
 
 **Status:** Working backlog for the first version  
 **Intended path:** `docs/backlog.md`  
-**Last updated:** 2026-12-12  
+**Last updated:** 2026-12-28  
 **Audience:** Maintainer, contributors  
 **Scope:** What is open after the first version
 
@@ -32,7 +32,8 @@ The first version gets, installs, checks and rolls back certificates, and has ru
 - [ ] Fail when `--limit` leaves out the get host, where `get` now does nothing and succeeds.
 - [ ] An alert threshold per certificate, for six-day certificates next to longer ones.
 - [ ] Follow the CA's renewal hints (ARI), on both paths.
-- [ ] Install methods for devices with an API, such as a firewall or a storage appliance.
+- [ ] Install methods for more devices with an API, such as a firewall.
+- [ ] Try the method `synology` on a real NAS: the import, what restarts, `default: true`, and whether everything survives an update of DSM.
 - [ ] STARTTLS in `tls_check`, for services without a dedicated TLS port.
 - [ ] Test more DNS providers, and one that takes environment variables only.
 - [ ] More than one `custom` ACME server in one state directory.
