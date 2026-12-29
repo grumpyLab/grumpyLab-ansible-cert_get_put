@@ -8,6 +8,7 @@ PY ?= python3
 BUILD := $(WORKDIR)/build
 COLLECTIONS := $(BUILD)/collections
 STAMP := $(VENV)/.installed
+GITLEAKS := $(BUILD)/gitleaks/gitleaks
 
 # Lint and tests use the built and installed collection, as a consumer would,
 # and never the collections or the configuration of the current user.
@@ -15,17 +16,19 @@ export ANSIBLE_HOME := $(BUILD)/ansible-home
 export ANSIBLE_COLLECTIONS_PATH := $(COLLECTIONS)
 export ANSIBLE_CONFIG := $(WORKDIR)/tests/ansible.cfg
 export PYTHONDONTWRITEBYTECODE := 1
+# The pinned gitleaks before any that the machine has.
+export PATH := $(dir $(GITLEAKS)):$(PATH)
 
 # The files with integration tests. GitHub Actions runs each on its own runner.
 INTEGRATION ?= test*.py
 
 PLAYBOOKS := get put check put_and_check site rollback
 
-.PHONY: help venv collection yaml-lint ansible-lint ansible-syntax test-unit test-integration list-integration secret-scan \
+.PHONY: help venv collection yaml-lint ansible-lint ansible-syntax test-unit test-integration list-integration secret-scan gitleaks \
 	check-static check clean
 
 help:
-	@echo "make check             every validation gate (needs podman and gitleaks; contacts no CA and no DNS provider)"
+	@echo "make check             every validation gate (needs podman; contacts no CA and no DNS provider)"
 	@echo "make yaml-lint | ansible-lint | ansible-syntax | secret-scan"
 	@echo "make test-unit         certificate list, validation and install logic"
 	@echo "make test-integration  get, put, check, rollback and timer in local containers;"
@@ -40,6 +43,11 @@ $(STAMP): requirements-dev.txt requirements-dev.yml
 	touch $@
 
 venv: $(STAMP)
+
+$(GITLEAKS): tests/get_gitleaks.py
+	$(PY) tests/get_gitleaks.py $@
+
+gitleaks: $(GITLEAKS)
 
 collection: venv
 	@rm -rf $(BUILD)/dist $(COLLECTIONS)/ansible_collections/grumpylab
@@ -59,7 +67,7 @@ ansible-syntax: collection
 		echo "syntax ok: $$name"; \
 	done
 
-test-unit: collection
+test-unit: collection gitleaks
 	$(BIN)/python -m unittest discover -s tests/unit
 
 test-integration: collection
@@ -68,9 +76,9 @@ test-integration: collection
 list-integration:
 	@cd tests/integration && ls -1 $(INTEGRATION)
 
-secret-scan:
-	gitleaks git --config .gitleaks.toml --redact=100 --no-banner .
-	gitleaks git --staged --config .gitleaks.toml --redact=100 --no-banner .
+secret-scan: gitleaks
+	$(GITLEAKS) git --config .gitleaks.toml --redact=100 --no-banner .
+	$(GITLEAKS) git --staged --config .gitleaks.toml --redact=100 --no-banner .
 
 check-static: yaml-lint ansible-lint ansible-syntax test-unit secret-scan
 

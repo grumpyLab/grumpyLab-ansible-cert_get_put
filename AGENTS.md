@@ -17,7 +17,7 @@ The specifications are normative and use RFC 2119 keywords. If a request would b
 
 ## Changes
 
-- Validate every change with `make check`. It needs Podman and gitleaks.
+- Validate every change with `make check`. It needs Podman, and fetches the pinned gitleaks itself.
 - Never contact a certificate authority (staging included) or a DNS provider from a test, and never use a real credential in one.
 - No role, playbook or plugin may know a DNS provider. A provider is a file in `examples/providers/`.
 - A task that handles a private key or a credential uses `no_log: true`. Report its failure from a separate task that prints only safe text.

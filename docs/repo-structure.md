@@ -24,6 +24,7 @@ The repository root is the root of the Ansible collection.
 | `examples/` | A complete inventory and list, settings for DNS providers, and systemd units for two scheduled jobs; used by the tests |
 | `tests/unit/` | Logic, without containers |
 | `tests/integration/` | Playbooks against local containers |
+| `tests/get_gitleaks.py` | The secret scan's program: its pinned version and checksums |
 | `docs/` | Specifications, runbook, decisions, backlog |
 
 ## Where does a change go?
