@@ -1,0 +1,25 @@
+---
+# Waits until the port presents the certificate with the fingerprint cert_get_put_expected.
+- name: Read the certificate that the port presents
+  grumpylab.cert_get_put.certificate_probe:
+    port: "{{ cert_get_put_plan.target.tls_check.port }}"
+    address: "{{ cert_get_put_plan.target.tls_check.address }}"
+    server_name: "{{ cert_get_put_plan.target.tls_check.server_name }}"
+  register: cert_get_put_served
+  retries: "{{ [cert_get_put_synology_wait_seconds | int // 2, 1] | max }}"
+  delay: 2
+  until: cert_get_put_served.certificates | default([]) | length > 0
+         and (cert_get_put_served.certificates[0] | grumpylab.cert_get_put.cert_describe).fingerprint == cert_get_put_expected
+  failed_when: false
+
+- name: Stop when it presents another one, or none
+  ansible.builtin.assert:
+    that: >-
+      cert_get_put_served.certificates | default([]) | length > 0
+      and (cert_get_put_served.certificates[0] | grumpylab.cert_get_put.cert_describe).fingerprint == cert_get_put_expected
+    fail_msg: >-
+      port {{ cert_get_put_plan.target.tls_check.port }}
+      {{ 'shows another certificate, for ' ~ ((cert_get_put_served.certificates[0] | grumpylab.cert_get_put.cert_describe).names | join(', ') or 'no name')
+         ~ '; is it assigned to this service?'
+         if cert_get_put_served.certificates | default([]) else 'gives no answer' }}
+    quiet: true

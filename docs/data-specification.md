@@ -69,7 +69,7 @@ With `method: synology`, DSM imports the certificate into its own list, as Contr
 
 | Key | Required | Default | Meaning |
 |---|---|---|---|
-| `description` | no | The entry's name, with the target's `id` if it has one | Marks the certificate in DSM's list: letters, digits, spaces and `._()-`, 63 characters at most. A certificate that has this description already **is replaced**, also one that was imported by hand; no other is touched. **MUST** be used once per host. |
-| `default` | no | `false` | Also make it the default certificate of the NAS. For a new NAS, so that its web interface uses the certificate without a step by hand. |
+| `description` | no | The entry's name, with the target's `id` if it has one | Marks the certificate in DSM's list: letters, digits, spaces and `._()-`, 63 characters at most. A certificate that has this description already **is replaced**, also one that was imported by hand, which is kept as the previous one; no other is touched. **MUST** be used once per host. |
+| `default` | no | `false` | For a new NAS: make it the default certificate. This acts only when the certificate is added for the first time and the NAS has a single other one, its own. A later choice of the owner is never taken back. [Unproven](./usage.md#a-synology-nas) in one point. |
 
 The source **MUST** supply a chain. Set `tls_check` to a port that uses this certificate, such as `5001` for DSM's web interface.

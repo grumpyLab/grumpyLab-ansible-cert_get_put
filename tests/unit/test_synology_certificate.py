@@ -71,7 +71,7 @@ class AnswerTest(unittest.TestCase):
 
 class ListTest(unittest.TestCase):
     def find(self, *entries):
-        return module.find(Dsm(__file__, listed(*entries)), "www")
+        return module.find(module.read_list(Dsm(__file__, listed(*entries))), "www")
 
     def test_only_the_exact_description_counts(self):
         ours = {"id": "aB3_-x", "desc": "www"}
@@ -83,9 +83,15 @@ class ListTest(unittest.TestCase):
             self.find({"id": "1", "desc": "www"}, {"id": "2", "desc": "www"})
 
     def test_an_unknown_form_stops_it(self):
-        for answer in ({"success": True}, {"success": True, "data": {"certificates": {}}}, listed({"id": "../x", "desc": "www"}), listed({"desc": "www"})):
+        for answer in ({"success": True}, {"success": True, "data": []}, {"success": True, "data": {"certificates": {}}}, listed("text"),
+                       listed({"id": "../x", "desc": "www"}), listed({"desc": "www"})):
             with self.assertRaisesRegex(module.DsmError, "unknown form"):
-                module.find(Dsm(__file__, answer), "www")
+                module.read_list(Dsm(__file__, answer))
+
+    def test_how_a_person_finds_an_entry(self):
+        for entry, text in (({"id": "a", "desc": "www", "subject": {"common_name": "nas"}}, "'www' for 'nas'"), ({"id": "a", "desc": "", "subject": {"common_name": "nas"}}, "'nas'"),
+                            ({"id": "a", "subject": "nas"}, "number a")):
+            self.assertEqual(module.shown(entry), text)
 
 
 class ImportTest(unittest.TestCase):
@@ -94,7 +100,9 @@ class ImportTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.directory = pathlib.Path(directory.name)
         for name in ("privkey", "cert", "chain"):
-            (self.directory / f"{name}.pem").write_text(f"text of {name}")
+            (self.directory / f"{name}.pem").write_text(pem(f"text of {name}"))
+
+    sent = {"key_tmp": "text of privkey", "cert_tmp": "text of cert", "inter_cert_tmp": "text of chain"}
 
     def run_import(self, entry=None, default=False, answer=None):
         dsm = Dsm(__file__, answer or {"success": True})
@@ -104,7 +112,7 @@ class ImportTest(unittest.TestCase):
             self.assertEqual({path.name for path in self.directory.iterdir()}, {"privkey.pem", "cert.pem", "chain.pem"})  # no copy is left
         [command] = dsm.commands
         self.assertNotIn("text of", " ".join(command))
-        self.assertEqual(dsm.copies, {"key_tmp": "text of privkey", "cert_tmp": "text of cert", "inter_cert_tmp": "text of chain"})
+        self.assertEqual({name: text.split("\n")[1] for name, text in dsm.copies.items()}, self.sent)
         return [part for part in command[1:] if "_tmp=" not in part]
 
     def test_a_new_one_and_a_known_one(self):
@@ -113,9 +121,29 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(self.run_import({"id": "aB3"}), [*common, 'id="aB3"'])
         self.assertEqual(self.run_import(default=True), [*common, 'as_default="true"'])
 
+    def test_one_without_a_chain(self):
+        """As somebody may have imported it by hand; our folder has an empty file then."""
+        (self.directory / "chain.pem").write_text("")
+        self.sent = {name: text for name, text in self.sent.items() if name != "inter_cert_tmp"}
+        self.run_import()
+
     def test_the_copies_go_also_after_a_refusal(self):
         with self.assertRaises(module.DsmError):
             self.run_import(answer={"success": False})
+
+
+class DefaultTest(unittest.TestCase):
+    def test_the_entrys_own_description_goes_along(self):
+        for description, sent in (("", 'desc=""'), (None, 'desc=""'), ("my \"own\" one", 'desc="my \\"own\\" one"')):
+            entry = {"id": "aB3", "desc": description}
+            dsm = Dsm(__file__, {"success": True}, listed({**entry, "is_default": True}))
+            module.make_default(dsm, entry)
+            self.assertEqual(dsm.commands[0][1:], ["--exec-fastwebapi", "api=SYNO.Core.Certificate.CRT", "method=set", "version=1", 'id="aB3"', sent, "as_default=true"])
+
+    def test_yes_is_not_enough(self):
+        for after in ([{"id": "aB3", "is_default": False}], [{"id": "other", "is_default": True}]):
+            with self.assertRaisesRegex(module.DsmError, "did not make the certificate 'www' the default one"):
+                module.make_default(Dsm(__file__, {"success": True}, listed(*after)), {"id": "aB3", "desc": "www"})
 
 
 class CompareTest(unittest.TestCase):

@@ -95,11 +95,37 @@ class SynologyTest(Case):
 
     def behave(self, *names, slow=None):
         """What the stand-in does wrong from now on; nothing without a name."""
-        self.inside("rm", "-f", *(f"/run/{name}" for name in ("refuse", "forget", "stuck", "garbled", "slow")))
+        self.inside("rm", "-f", *(f"/run/{name}" for name in ("refuse", "forget", "stuck", "garbled", "slow", "keep-default", "die")))
         for name in names:
             self.inside("touch", f"/run/{name}")
         if slow:
             self.write("/run/slow", str(slow))
+
+    def default(self):
+        return self.inside("cat", f"{ARCHIVE}/DEFAULT").stdout
+
+    def fresh(self, *others):
+        """The NAS as it came, or with more certificates in its list, and nothing of ours on it."""
+        self.behave()
+        self.inside("sh", "-c", f"rm -rf /var/lib/cert_get_put; cd {ARCHIVE}; for one in *; do [ $one = factory ] || rm -rf $one; done")
+        info = {"factory": {"desc": "", "services": [WEB]}}
+        for name, description in others:
+            certificate, key = self_signed(f"{name}.example.net", days=300)
+            type(self).secrets = self.secrets | {key.splitlines()[1]}
+            for part, text in (("cert", certificate), ("fullchain", certificate), ("privkey", key)):
+                self.write(f"{ARCHIVE}/{name}/{part}.pem", text)
+            info[name] = {"desc": description, "services": []}
+        self.write(f"{ARCHIVE}/DEFAULT", "factory")
+        self.save(info)
+        self.inside("systemctl", "restart", "web")
+
+    def assign(self, number):
+        """By hand, in Control Panel."""
+        info = self.info()
+        for name, entry in info.items():
+            entry["services"] = [WEB] if name == number else []
+        self.save(info)
+        self.inside("systemctl", "restart", "web")
 
     def pending(self):
         return self.inside("test", "-e", "/var/lib/cert_get_put/installed/nas/pending", check=False).returncode == 0
@@ -135,11 +161,7 @@ class SynologyTest(Case):
         before = self.imports()
         self.fails("no service of the NAS uses it")
         self.assertEqual(self.imports(), before)
-        # By hand, in Control Panel.
-        info = self.info()
-        info["factory"]["services"], info[self.number()]["services"] = [], [WEB]
-        self.save(info)
-        self.inside("systemctl", "restart", "web")
+        self.assign(self.number())
         self.assertEqual(self.put().changed[self.target], 0)
         self.put(playbook="check")
         self.assertEqual(self.served(), certificate)
@@ -233,28 +255,134 @@ class SynologyTest(Case):
         certificate = self.supply()
         self.put()
         self.assertEqual(self.served(), certificate)
+        # The files go back, and the import fails: the next rollback has to go on from there, though no file changes any more.
+        self.behave("refuse")
+        self.fails("error 5510", playbook="rollback", cert_get_put_only=["nas"])
+        self.assertEqual((self.inside("cat", f"{OURS}/cert.pem").stdout, self.served()), (before, certificate))
+        self.behave()
         self.put(playbook="rollback", cert_get_put_only=["nas"])
-        self.assertEqual(self.stored(), before)
+        self.assertEqual((self.stored(), self.served()), (before, before))
         self.put(playbook="check")
-        self.assertEqual(self.served(), before)
 
-    def test_13_a_new_nas_takes_it_as_the_default(self):
-        """With a description of its own, so that the certificate is another one for DSM."""
+    def test_13_a_port_with_another_certificate_is_noticed_without_news(self):
+        """Ours is assigned to another service only."""
+        self.put()
+        certificate, number = self.served(), self.number()
+        self.assign("factory")
+        info = self.info()
+        info[number]["services"] = [{"display_name": "FTPS", "service": "ftpd", "subscriber": "smbftpd"}]
+        self.save(info)
+        self.fails("shows another certificate, for factory.example.net; is it assigned to this service?")
+        self.fails("Nothing was put back")
+        self.assertEqual(self.inside("cat", f"{OURS}/cert.pem").stdout, certificate)
+        self.assign(number)
+        self.put()
+
+    def test_14_a_default_certificate_stays_the_default(self):
+        number = self.number()
+        self.write(f"{ARCHIVE}/DEFAULT", number)
+        self.supply()
+        self.put()
+        self.assertEqual(self.default(), number)
+        self.supply()
+        self.behave("stuck")
+        self.fails("The previous certificate is back")
+        self.assertEqual(self.default(), number)
+        self.behave()
+        self.put()
+
+    def test_15_a_killed_import_leaves_no_copy_of_the_key(self):
+        self.supply()
+        self.behave("die")
+        self.put(ok=False)
+        self.behave()
+        self.write(f"{OURS}/.import-left/privkey.pem", "a key")
+        self.write(f"{OURS}/.import-file", "a key")
+        self.put()
+        self.assertEqual(self.inside("ls", "-A", OURS).stdout.split(), ["cert.pem", "chain.pem", "privkey.pem"])
+
+    def test_16_one_that_was_imported_by_hand_comes_back_after_a_failure(self):
+        self.fresh(("by-hand", "nas"))
+        self.assign("by-hand")
+        before = self.served()
         certificate = self.supply()
-        self.put(**self.entry(description="nas (new)", default=True))
-        [number] = [number for number, entry in self.info().items() if entry["desc"] == "nas (new)"]
-        self.assertEqual(self.inside("cat", f"{ARCHIVE}/DEFAULT").stdout, number)
+        self.behave("stuck")
+        self.fails("The previous certificate is back")
+        self.assertEqual((self.stored(), self.served(), self.number()), (before, before, "by-hand"))
+        self.behave()
+        self.put()
         self.assertEqual(self.served(), certificate)
-        self.assertEqual(self.put(**self.entry(description="nas (new)", default=True)).changed[self.target], 0)
+        self.put(playbook="rollback", cert_get_put_only=["nas"])
+        self.assertEqual((self.stored(), self.served()), (before, before))
 
-    def test_14_the_factory_certificate_was_never_touched(self):
+    def test_17_one_whose_files_cannot_be_kept_is_not_replaced(self):
+        self.fresh(("by-hand", "nas"))
+        self.inside("rm", f"{ARCHIVE}/by-hand/privkey.pem")
+        before = self.imports()
+        self.fails("its files cannot be read to keep them")
+        self.assertEqual(self.imports(), before)
+
+    def test_18_a_new_nas_takes_it_as_the_default(self):
+        self.fresh()
+        certificate = self.supply()
+        self.put(**self.entry(default=True))
+        number = self.number()
+        self.assertEqual((self.default(), self.served()), (number, certificate))
+        self.assertEqual(self.inside("ls", "-A", OURS).stdout.split(), ["cert.pem", "chain.pem", "privkey.pem"])  # no note is left
+        before = self.imports()
+        self.assertEqual(self.put(**self.entry(default=True)).changed[self.target], 0)
+        self.assertEqual(self.imports(), before)
+
+    def test_19_a_later_choice_of_the_owner_stays(self):
+        info = self.info()
+        self.write(f"{ARCHIVE}/DEFAULT", "factory")
+        self.save({**info, "factory": {"desc": "", "services": []}})
+        self.supply()
+        self.put(**self.entry(default=True))
+        self.assertEqual(self.default(), "factory")
+
+    def test_20_a_new_nas_returns_to_its_own_certificate_after_a_failure(self):
+        self.fresh()
+        self.supply()
+        self.behave("stuck")
+        self.fails("The default certificate is again 'cn-factory'", **self.entry(default=True))
+        self.assertEqual((self.default(), self.served(), self.info()["factory"]["desc"]), ("factory", self.factory, ""))
+        # DSM still has the one that failed, but the first import never came to its end: the next run makes it the default.
+        self.behave()
+        certificate = self.supply()
+        self.put(**self.entry(default=True))
+        self.assertEqual((self.default(), self.served()), (self.number(), certificate))
+
+    def test_21_a_killed_first_import_still_knows_the_default_before(self):
+        self.fresh()
+        self.supply()
+        self.behave("die")
+        self.put(ok=False, **self.entry(default=True))
+        self.write(f"{OURS}/default-before", "factory")  # as after a kill of the whole run, which nobody cleaned up after
+        self.behave("stuck")
+        self.fails("The default certificate is again 'cn-factory'", **self.entry(default=True))
+        self.assertEqual((self.default(), self.served()), ("factory", self.factory))
+
+    def test_22_a_default_that_dsm_does_not_give_back_is_a_persons_work(self):
+        self.fresh()
+        self.supply()
+        self.behave("stuck", "keep-default")
+        self.fails("CHOOSE THE DEFAULT CERTIFICATE BY HAND", **self.entry(default=True))
+
+    def test_23_with_more_certificates_the_default_is_left_alone(self):
+        self.fresh(("other", "somebody's"))
+        self.supply()
+        self.fails("no service of the NAS uses it", **self.entry(default=True))
+        self.assertEqual((self.default(), self.served()), ("factory", self.factory))
+
+    def test_24_the_factory_certificate_was_never_touched(self):
         self.assertEqual(self.inside("cat", f"{ARCHIVE}/factory/cert.pem").stdout, self.factory)
         self.assertEqual(self.info()["factory"]["desc"], "")
 
-    def test_15_another_host_is_told_so(self):
+    def test_25_another_host_is_told_so(self):
         self.inside("mv", "/usr/syno/bin/synowebapi", "/usr/syno/bin/away")
         self.supply()
-        self.fails("is this a Synology NAS?", **self.entry(description="nas (new)", default=True))
+        self.fails("is this a Synology NAS?")
         self.inside("mv", "/usr/syno/bin/away", "/usr/syno/bin/synowebapi")
 
 

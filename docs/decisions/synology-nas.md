@@ -22,5 +22,6 @@ Published scripts that do this also have to copy the files to each service and p
 
 - **The import is not documented by Synology.** Published scripts use it, with DSM 7 too. An update of DSM may change it. The module therefore reads as little as possible of the answers, stops at a form that it does not know, and looks afterwards whether DSM really has the new certificate.
 - **A certificate is found by its description,** because its number is DSM's own and differs from NAS to NAS.
-- **The first import is assigned to nothing.** Which service uses which certificate is a choice of the NAS's owner, and no published source was found for setting it. `default: true` is for a new NAS, where nobody has chosen yet.
+- **The first import is assigned to nothing.** Which service uses which certificate is a choice of the NAS's owner, and no published source was found for setting it. `default: true` is for a new NAS, where nobody has chosen yet; it acts once, and only beside the certificate that the NAS came with. That the web interface follows a new default is an assumption, so the port is asked, and the former default comes back if it doesn't.
+- **The calls for services are left out.** A published library has one that assigns a certificate to a service. It is a second undocumented call with more of DSM's inner form in it, and comes only if a real NAS shows that it is needed.
 - **The tests use a stand-in.** They show that `put` handles each answer, not that DSM gives it. The first run on a real NAS belongs in a quiet hour.

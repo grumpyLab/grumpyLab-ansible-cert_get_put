@@ -192,7 +192,9 @@ Remove the entry from the list. Then remove by hand what stays behind:
 | `no service of the NAS uses it` | A [Synology NAS](./usage.md#a-synology-nas) has the certificate, but nothing is assigned to it. Assign it once in Control Panel, and run `put` again. |
 | `DSM refused …`, `DSM's answer … cannot be read` | The import failed, and the NAS keeps the certificate it had. If this began with an update of DSM, the import may have changed: import by hand in Control Panel meanwhile. |
 | `DSM has 2 certificates with the description …` | Give all but one of them another description in Control Panel. |
-| `THE NAS DOES NOT USE THEM` | The new certificate failed, and the previous one could not be imported again. Look in Control Panel, Security, Certificate. |
+| `THE NAS DOES NOT USE THEM` | The new certificate failed, and the previous one could not be imported again. Look in Control Panel, Security, Certificate, and run `rollback` once the reason is gone; it goes on from there. |
+| `CHOOSE THE DEFAULT CERTIFICATE BY HAND` | A first import with `default: true` failed, and DSM did not take the named certificate back as the default. Choose it in Control Panel, Security, Certificate. |
+| `port … shows another certificate, for …` | On a Synology NAS: ours is in the list, but this port's service uses another one. Assign ours to it in Control Panel. |
 | `nothing was changed` | `put` rejected the certificate; the reasons follow. Other certificates went on. |
 | `the certificate does not cover: …` | From `check`: the file or the service has a certificate without these names, often a temporary one, because `put` never installed the real one there. Run `put`. If the names were just added to the list, run `get` first. If `does not serve the installed certificate` is there too and nothing is wrong with the installed file, `put` changes nothing: see the next row. From `put`: the store's certificate lacks them; run `get`. |
 | `does not serve the installed certificate` | The service was not reloaded, or it uses another file. `put` reloads it only when a file changes, so reload it by hand, or correct the path. |

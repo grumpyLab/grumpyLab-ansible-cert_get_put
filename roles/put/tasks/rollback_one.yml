@@ -7,14 +7,11 @@
   become: true
   register: cert_get_put_restored
 
+# Always, not only when files changed: an earlier rollback may have ended between the files and the import.
 - name: Import the previous certificate on a Synology NAS
-  grumpylab.cert_get_put.synology_certificate:
-    description: "{{ cert_get_put_plan.target.description }}"
-    directory: "{{ cert_get_put_plan.target.directories[0].path }}"
-  become: true
+  ansible.builtin.include_tasks: synology_previous.yml
   when:
     - cert_get_put_plan.target.method == 'synology'
-    - cert_get_put_restored is changed
     - not ansible_check_mode
 
 - name: Apply the previous certificate
