@@ -80,11 +80,24 @@
       dest: /etc/systemd/system/cert-get-put.timer
   register: cert_get_put_units
 
+# A run that was cut off right here left new files that systemd doesn't know, and the next one finds them unchanged.
+- name: Ask whether systemd knows these files
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=LoadState, --property=NeedDaemonReload, cert-get-put.service, cert-get-put.timer]
+  become: true
+  register: cert_get_put_units_known
+  changed_when: false
+  when: not ansible_check_mode
+
 - name: Enable the timer
+  vars:
+    cert_get_put_units_new: >-
+      {{ cert_get_put_units is changed or 'NeedDaemonReload=yes' in cert_get_put_units_known.stdout_lines
+         or cert_get_put_units_known.stdout_lines | select('equalto', 'LoadState=loaded') | length < 2 }}
   ansible.builtin.systemd_service:
     name: cert-get-put.timer
-    daemon_reload: "{{ cert_get_put_units is changed }}"
+    daemon_reload: "{{ cert_get_put_units_new | bool }}"
     enabled: true
-    state: "{{ 'restarted' if cert_get_put_units is changed else 'started' }}"
+    state: "{{ 'restarted' if cert_get_put_units_new | bool else 'started' }}"
   become: true
   when: not ansible_check_mode
