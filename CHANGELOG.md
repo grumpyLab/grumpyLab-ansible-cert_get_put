@@ -19,6 +19,13 @@
 
 - **`check` also fails for a certificate that does not cover every name of its list entry**, as installed or as served. A service's temporary certificate no longer passes while it has enough days left.
 
+### Fixed
+
+- **`get` has systemd read the timer's units again when an earlier run was cut off** after writing them. Until now the timer went on with the old ones, although the new files were in place.
+- **`get` leaves a masked timer or service as it is** and says so. Until now a run with new files stopped the timer then, or took the timer's mask away.
+- **`get` fails in every run while systemd can't load the service or the timer,** for example with a wrong `cert_get_put_timer_schedule`, and names the unit.
+- **`get` wakes a timer that is active and has no next time,** as systemd leaves it after an error in its files, and fails if it still has none.
+
 ### Added
 
 - **A Synology NAS as a target:** `method: synology` imports a certificate into DSM's own list, and `cert_get_put_synology_wait_seconds` says how long its port may take. Tested with a stand-in, not yet on a real NAS. The method `file` is unchanged.

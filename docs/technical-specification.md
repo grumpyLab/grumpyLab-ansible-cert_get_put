@@ -124,6 +124,10 @@ The optional quadlet `cert-get-put.container` renews what is in the store, and *
 It runs `renew_due.py` in the certbot image. That script decides with the same code and the same windows as `get`, has `certbot renew` renew exactly the certificates that are in their window, and applies the same rules to [failures](#failures): the service fails only when the alert threshold is reached.
 
 - `get` writes the code and the windows to `<state>/timer/`, for the whole list. After a change to the list, the numbers or the DNS provider, run `get` once.
+- **A run ends with systemd knowing the files that are there,** also when an earlier one was cut off after it had written them.
+- **A mask is somebody's decision.** When the service or the timer is masked, `get` leaves the timer as it is and says so.
+- **A unit that systemd can't load fails every run** until it is repaired, also a run that has nothing to write, because nothing is renewed meanwhile. A timer that can't be loaded may still show as active, but it has no next time.
+- **A run without an error leaves a timer that will fire:** enabled, active, and with a next time or with its service running at that moment. `get` restarts a timer that has none, as after a repair by hand, and fails if that doesn't help. A masked one is the exception above.
 - It renews a certificate as it is. New entries, and changed names or key types, take a run of `get`.
 - Neither path asks the CA for its renewal hints (ARI).
 

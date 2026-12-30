@@ -8,32 +8,14 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from harness import ROOT, TOKEN, Case, example_provider, podman  # noqa: E402
-
-CREDENTIALS = "/etc/cert_get_put/credentials"
+from harness import CREDENTIALS, ROOT, TOKEN, TimerCase, example_provider, podman  # noqa: E402
 
 
-class TimerTest(Case):
+class TimerTest(TimerCase):
     """The tests run in order; each one starts from the state the previous one left."""
 
     name = "timer"
     target = "cert-get-put-test-timer"
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls.start_target()
-        cls.settings = {
-            "cert_get_put_timer_enabled": True,
-            "cert_get_put_environment": "production",
-            "cert_get_put_dns_credentials_file": CREDENTIALS,
-            **example_provider("cloudflare"),
-        }
-
-    def inventory(self):
-        inventory = super().inventory()
-        inventory["all"]["children"]["cert_get"]["hosts"] = {self.target: {}}
-        return inventory
 
     def test_01_credentials_must_be_protected(self):
         self.assertIn("only its owner can read", self.play("get", ok=False).output)
