@@ -22,6 +22,7 @@
 ### Fixed
 
 - **`get` has systemd read the timer's units again when an earlier run was cut off** after writing them. Until now the timer went on with the old ones, although the new files were in place.
+- **`get` leaves a masked timer or service as it is** and says so. Until now a run with new files stopped the timer then, or took the timer's mask away.
 
 ### Added
 

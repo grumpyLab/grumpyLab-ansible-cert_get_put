@@ -124,7 +124,87 @@ class TimerTest(Case):
                     self.assertEqual(self.inside("systemctl", "is-active", "cert-get-put.timer").stdout.strip(), "active")
                     self.assertEqual(self.play("get", **later).changed[self.target], 0)
 
-    def test_09_example_units_for_the_controller(self):
+    LATER = {"cert_get_put_timer_schedule": "*-*-* 07:00:00"}
+
+    def timer(self):
+        """Whether the timer is active, and since when."""
+        return self.inside("systemctl", "show", "cert-get-put.timer", "--property=ActiveState,ActiveEnterTimestampMonotonic").stdout
+
+    @staticmethod
+    def words(done):
+        """The output without the line breaks that Ansible puts into a long message."""
+        return " ".join(done.output.split())
+
+    def loaded(self, unit):
+        return self.inside("systemctl", "show", unit, "--property=LoadState", "--value").stdout.strip()
+
+    def test_09_a_mask_is_somebodys_decision(self):
+        service, timer = "cert-get-put.service", "/etc/systemd/system/cert-get-put.timer"
+        said = "is masked, so somebody has forbidden its start. The timer is left as it is."
+        self.play("get")
+        for how in ((), ("--runtime",)):
+            with self.subTest(unit="service", how=how):
+                self.inside("systemctl", "mask", *how, service)
+                self.assertEqual(self.loaded(service), "masked")
+                before = self.timer()
+                self.assertIn("ActiveState=active", before)
+                for settings, changed in (({}, 0), (self.LATER, 1), ({}, 1)):  # nothing new, a new schedule, and back
+                    done = self.play("get", **settings)
+                    self.assertEqual(done.changed[self.target], changed)
+                    self.assertIn(f"{service} {said}", self.words(done))
+                    self.assertEqual((self.loaded(service), self.timer()), ("masked", before))
+                self.inside("systemctl", "unmask", *how, service)
+                done = self.play("get")
+                self.assertNotIn(said, self.words(done))
+                self.assertEqual((done.changed[self.target], self.loaded(service), self.timer()), (0, "loaded", before))
+        # The timer's own file is in /etc: "mask" refuses there, a runtime mask doesn't count, and a link in the file's place does.
+        self.assertNotEqual(self.inside("systemctl", "mask", "cert-get-put.timer", check=False).returncode, 0)
+        self.inside("systemctl", "mask", "--runtime", "cert-get-put.timer")
+        self.assertEqual(self.loaded("cert-get-put.timer"), "loaded")
+        self.assertEqual(self.play("get").changed[self.target], 0)
+        self.inside("systemctl", "unmask", "--runtime", "cert-get-put.timer")
+        for stopped in (False, True):
+            with self.subTest(unit="timer", stopped=stopped):
+                self.assertIn("ActiveState=active", self.timer())
+                if stopped:
+                    self.inside("systemctl", "stop", "cert-get-put.timer")
+                self.inside("ln", "-sf", "/dev/null", timer)
+                self.inside("systemctl", "daemon-reload")
+                self.assertEqual(self.loaded("cert-get-put.timer"), "masked")
+                before = self.timer()  # systemd itself ends a timer that runs when it reads the mask
+                self.assertNotIn("ActiveState=active", before)
+                for settings in ({}, self.LATER):
+                    done = self.play("get", **settings)
+                    self.assertEqual(done.changed[self.target], 0)
+                    self.assertIn(f"cert-get-put.timer {said}", self.words(done))
+                    self.assertEqual((self.inside("readlink", timer).stdout.strip(), self.timer()), ("/dev/null", before))
+                self.inside("rm", timer)
+                self.play("get")
+                self.assertIn("ActiveState=active", self.timer())
+                self.assertEqual(self.play("get").changed[self.target], 0)
+
+    def test_10_a_unit_that_systemd_cannot_load(self):
+        """An error in somebody's drop-in is no unit that systemd doesn't know: the timer isn't restarted for it."""
+        for unit, line in (("cert-get-put.service", "[Service]\\nExecStart="), ("cert-get-put.timer", "[Timer]\\nOnCalendar=")):
+            with self.subTest(unit=unit):
+                self.play("get")
+                folder = f"/etc/systemd/system/{unit}.d"
+                self.inside("mkdir", folder)
+                self.inside("sh", "-c", f"printf '{line}\\n' > {folder}/own.conf")
+                self.inside("systemctl", "daemon-reload")
+                self.assertEqual(self.loaded(unit), "bad-setting")
+                before = self.timer()
+                self.assertIn("ActiveState=active", before)
+                done = self.play("get")
+                self.assertIn(f"systemd cannot load {unit} (bad-setting)", self.words(done))
+                self.assertEqual((done.changed[self.target], self.timer()), (0, before))
+                self.assertIn(f"systemd cannot load {unit} (bad-setting)", self.words(self.play("get", ok=False, **self.LATER)))
+                self.assertEqual(self.timer(), before)
+                self.inside("rm", "-r", folder)
+                self.play("get")
+                self.assertEqual((self.loaded(unit), self.play("get").changed[self.target]), ("loaded", 0))
+
+    def test_11_example_units_for_the_controller(self):
         """systemd accepts the example. The stand-in for ansible-playbook never runs."""
         self.inside("install", "-m", "0755", "/bin/true", "/usr/bin/ansible-playbook")
         units = sorted(path.name for path in (ROOT / "examples/systemd").iterdir())
