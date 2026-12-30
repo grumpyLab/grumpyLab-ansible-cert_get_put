@@ -155,3 +155,39 @@
     state: "{{ 'started' if cert_get_put_units_read is skipped else 'restarted' }}"
   become: true
   when: not ansible_check_mode and cert_get_put_units_state.values() | unique | list == ['loaded']
+
+# Active and enabled says nothing of whether it will ever fire. After an error in its files systemd leaves a timer "elapsed", without a
+# next time, also once it has read the repaired files; only a restart wakes it. "waiting" has a next time, and "running" gets one when its
+# service ends.
+- name: Look whether the timer will fire
+  ansible.builtin.command: &cert_get_put_look
+    argv: [systemctl, show, --property=SubState, --value, cert-get-put.timer]
+  become: true
+  register: cert_get_put_timer_fires
+  changed_when: false
+  when: not ansible_check_mode and cert_get_put_units_state.values() | unique | list == ['loaded']
+
+- name: Wake a timer that has no next time
+  ansible.builtin.systemd_service:
+    name: cert-get-put.timer
+    state: restarted
+  become: true
+  register: cert_get_put_timer_woken
+  when:
+    - not ansible_check_mode
+    - cert_get_put_units_state.values() | unique | list == ['loaded']
+    - cert_get_put_timer_fires.stdout not in ['waiting', 'running']
+
+- name: Look once more
+  ansible.builtin.command: *cert_get_put_look
+  become: true
+  register: cert_get_put_timer_fires_now
+  changed_when: false
+  when: cert_get_put_timer_woken is not skipped
+
+- name: Fail while the timer has no next time
+  ansible.builtin.fail:
+    msg: >-
+      cert-get-put.timer has no next time (it is {{ cert_get_put_timer_fires_now.stdout }}), so nothing is renewed.
+      cert_get_put_timer_schedule, or a drop-in of this host's own, names no time that is still to come.
+  when: cert_get_put_timer_woken is not skipped and cert_get_put_timer_fires_now.stdout not in ['waiting', 'running']

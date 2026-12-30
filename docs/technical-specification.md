@@ -127,6 +127,7 @@ It runs `renew_due.py` in the certbot image. That script decides with the same c
 - **A run ends with systemd knowing the files that are there,** also when an earlier one was cut off after it had written them.
 - **A mask is somebody's decision.** When the service or the timer is masked, `get` leaves the timer as it is and says so.
 - **A unit that systemd can't load fails every run** until it is repaired, also a run that has nothing to write, because nothing is renewed meanwhile. A timer that can't be loaded may still show as active, but it has no next time.
+- **A run without an error leaves a timer that will fire:** enabled, active, and with a next time or with its service running at that moment. `get` restarts a timer that has none, as after a repair by hand, and fails if that doesn't help. A masked one is the exception above.
 - It renews a certificate as it is. New entries, and changed names or key types, take a run of `get`.
 - Neither path asks the CA for its renewal hints (ARI).
 

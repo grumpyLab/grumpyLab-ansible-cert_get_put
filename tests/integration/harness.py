@@ -331,3 +331,39 @@ class TimerCase(Case):
         inventory = super().inventory()
         inventory["all"]["children"]["cert_get"]["hosts"] = {self.target: {}}
         return inventory
+
+
+class TimerUnitsCase(TimerCase):
+    """The same, with the credentials there, and with questions to systemd about the units."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.inside("sh", "-c", f"umask 077 && mkdir -p /etc/cert_get_put && echo 'dns_cloudflare_api_token = {TOKEN}' > {CREDENTIALS}")
+
+    LATER = {"cert_get_put_timer_schedule": "*-*-* 07:00:00"}
+
+    def timer(self):
+        """Whether the timer is active, and since when."""
+        return self.inside("systemctl", "show", "cert-get-put.timer", "--property=ActiveState,ActiveEnterTimestampMonotonic").stdout
+
+    @staticmethod
+    def words(done):
+        """The output without the line breaks that Ansible puts into a long message."""
+        return " ".join(done.output.split())
+
+    def loaded(self, unit):
+        return self.inside("systemctl", "show", unit, "--property=LoadState", "--value").stdout.strip()
+
+    def works(self):
+        """The timer is there for the next start of the host, and has a next time."""
+        self.assertEqual(self.inside("systemctl", "is-enabled", "cert-get-put.timer").stdout.strip(), "enabled")
+        self.assertIn("ActiveState=active", self.timer())
+        self.assertRegex(self.inside("systemctl", "show", "cert-get-put.timer", "--property=NextElapseUSecRealtime").stdout, r"=\S")
+        self.assertEqual({self.loaded("cert-get-put.service"), self.loaded("cert-get-put.timer")}, {"loaded"})
+
+    def without_units(self):
+        """As on a new host."""
+        self.inside("systemctl", "disable", "--now", "cert-get-put.timer")
+        self.inside("rm", "/etc/containers/systemd/cert-get-put.container", "/etc/systemd/system/cert-get-put.timer")
+        self.inside("systemctl", "daemon-reload")
