@@ -98,6 +98,7 @@
   changed_when: false
   when: not ansible_check_mode
 
+# Also for a unit that it couldn't load: after a repair it goes on saying so until it reads the files again, and names no need for it.
 - name: Have systemd read them
   vars:
     cert_get_put_answer: "{{ cert_get_put_units_known.stdout_lines | default([]) }}"
@@ -107,7 +108,9 @@
   register: cert_get_put_units_read
   when:
     - not ansible_check_mode
-    - cert_get_put_units is changed or 'NeedDaemonReload=yes' in cert_get_put_answer or 'LoadState=not-found' in cert_get_put_answer
+    - >-
+      cert_get_put_units is changed or 'NeedDaemonReload=yes' in cert_get_put_answer
+      or cert_get_put_answer | select('match', 'LoadState=') | reject('in', ['LoadState=loaded', 'LoadState=masked']) | length > 0
 
 - name: Ask what systemd has now
   ansible.builtin.command: *cert_get_put_ask
@@ -134,15 +137,15 @@
     msg: "{{ cert_get_put_masked }} is masked, so somebody has forbidden its start. The timer is left as it is."
   when: not ansible_check_mode and 'masked' in cert_get_put_units_state.values()
 
-- name: Say that systemd can't load a unit
+# In every run until it is repaired, whoever broke it and whether or not this run brought new files: nothing would be renewed.
+- name: Fail while systemd can't load a unit
   vars:
     cert_get_put_broken: "{{ cert_get_put_units_state | dict2items | rejectattr('value', 'in', ['loaded', 'masked']) | items2dict }}"
-  ansible.builtin.debug:
+  ansible.builtin.fail:
     msg: >-
-      WARNING: systemd cannot load {{ cert_get_put_broken.keys() | join(' and ') }} ({{ cert_get_put_broken.values() | unique | join(', ') }}),
-      so nothing may be renewed. The timer is left as it is. "systemctl status" of that unit on this host says why.
-  # An error only when this run brought new files: otherwise it isn't what this run did.
-  failed_when: cert_get_put_units_read is not skipped
+      systemd cannot load {{ cert_get_put_broken.keys() | join(' and ') }} ({{ cert_get_put_broken.values() | unique | join(', ') }}),
+      so nothing is renewed until that is repaired, whatever state the timer shows. "systemctl status" of that unit on this host says why:
+      a wrong cert_get_put_timer_schedule, or a drop-in of this host's own.
   when: not ansible_check_mode and cert_get_put_broken | length > 0
 
 - name: Enable the timer

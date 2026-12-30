@@ -308,3 +308,26 @@ class JobsCase(AcmeCase):
 
     def installed(self, path="/etc/tlsapp/fullchain.pem"):
         return self.inside("cat", path).stdout
+
+
+CREDENTIALS = "/etc/cert_get_put/credentials"
+
+
+class TimerCase(Case):
+    """A get host with a real systemd and the timer. The renewal itself never starts."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.start_target()
+        cls.settings = {
+            "cert_get_put_timer_enabled": True,
+            "cert_get_put_environment": "production",
+            "cert_get_put_dns_credentials_file": CREDENTIALS,
+            **example_provider("cloudflare"),
+        }
+
+    def inventory(self):
+        inventory = super().inventory()
+        inventory["all"]["children"]["cert_get"]["hosts"] = {self.target: {}}
+        return inventory
