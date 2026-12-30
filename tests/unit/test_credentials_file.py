@@ -71,8 +71,9 @@ class ModuleTest(unittest.TestCase):
         elsewhere = self.directory / "elsewhere"
         for make in (lambda: self.path.write_text("somebody's"), lambda: self.path.symlink_to(elsewhere), self.path.mkdir):
             make()
-            code, answer = self.run_module()
-            self.assertEqual((code, answer["msg"]), (1, f"cannot write {self.path}: File exists"))
+            for check in (True, False):
+                code, answer = self.run_module(_ansible_check_mode=check)
+                self.assertEqual((code, answer["msg"]), (1, f"cannot write {self.path}: File exists"))
             self.assertFalse(elsewhere.exists())
             self.path.rmdir() if self.path.is_dir() else self.path.unlink()
 

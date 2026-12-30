@@ -11,7 +11,8 @@ description:
   - Ansible's own modules C(copy) and C(template) put the content into a temporary file first, on the controller and on the
     managed host, and a run that is killed can leave it there.
   - This module gets the content with its arguments. With C(pipelining) they go through the connection's standard input, so
-    they are in no file. Without it Ansible writes the arguments of every module to a temporary file on the managed host.
+    they are in no other file. Without it Ansible writes every module with its arguments to a temporary file for a moment,
+    on the controller and on the managed host.
   - The file belongs to the user who runs the module, and nobody else can read it, from before its first byte.
 options:
   path:
@@ -70,6 +71,8 @@ def main():
     except (binascii.Error, ValueError):
         module.fail_json(msg=f"{path}: the content must be given in Base64 (b64encode)")
     try:
+        if module.check_mode and os.path.lexists(path):
+            module.fail_json(msg=f"cannot write {path}: File exists")
         if not module.check_mode:
             write(path, content)
     except OSError as error:
