@@ -75,10 +75,10 @@
       changed_when: false
 
     - name: Write the credentials
-      ansible.builtin.copy:
-        content: "{{ item.value }}"
-        dest: "{{ cert_get_put_credentials_dir.path }}/{{ item.key }}"
-        mode: "0600"
+      # Not with copy or template: both put the content into a temporary file first, and a killed run can leave it.
+      grumpylab.cert_get_put.credentials_file:
+        path: "{{ cert_get_put_credentials_dir.path }}/{{ item.key }}"
+        content: "{{ item.value | b64encode }}"
       loop: "{{ cert_get_put_prepared.files | dict2items }}"
       no_log: true
       changed_when: false

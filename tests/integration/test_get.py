@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """Get with the pinned certbot image, against a local ACME server and a fake Cloudflare API."""
 
+import base64
+import contextlib
 import os
 import pathlib
 import stat
 import sys
+import threading
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -54,39 +57,72 @@ class GetTest(AcmeCase):
         self.assertIn("certbot failed", result.output)
         self.assertEqual(list(self.state.glob("credentials.*")), [])
 
-    def test_03_first_request(self):
+    def test_03_the_token_is_in_no_temporary_file(self):
+        """Ansible's folders for them, on the controller and on the get host, are looked through all the time while a request runs."""
+        token = "another-token-that-nobody-may-find"
+        type(self).secrets = {token}
+        places = {name: self.work / name for name in ("on-the-controller", "on-the-host")}
+        # Also in Base64, wherever in a longer text it begins.
+        wanted = [token.encode()] + [base64.b64encode(b"x" * skip + token.encode())[4:-4] for skip in range(3)]
+        found, seen, ended = set(), set(), threading.Event()
+
+        def look():
+            while not ended.is_set():
+                for name, place in places.items():
+                    for path in list(place.rglob("*")):
+                        with contextlib.suppress(OSError):
+                            if path.is_file():
+                                seen.add(name)
+                                if any(text in path.read_bytes() for text in wanted):
+                                    found.add(f"{name}: {path.name}")
+        for place in places.values():
+            place.mkdir(mode=0o700)
+        watcher = threading.Thread(target=look)
+        watcher.start()
+        try:
+            result = self.play("get", ok=False, environment={"CERT_GET_PUT_DNS_TOKEN": token, "ANSIBLE_PIPELINING": "True", "ANSIBLE_LOCAL_TEMP": str(places["on-the-controller"]),
+                                                             "ANSIBLE_REMOTE_TEMP": str(places["on-the-host"])}, **self.entries())
+        finally:
+            ended.set()
+            watcher.join()
+        self.assertIn("certbot failed", result.output)
+        self.assertEqual(found, set())
+        self.assertIn("on-the-controller", seen)  # Ansible has other files there: so the look works. On the host pipelining leaves none.
+        self.assertEqual(list(self.state.glob("credentials.*")), [])
+
+    def test_04_first_request(self):
         self.assertGreater(self.get(**self.entries()).changed["getter"], 0)
         self.assertEqual(self.versions(), 1)
         log = podman("logs", DNS).stdout
         self.assertIn(f"ADD TXT _acme-challenge.{NAME}", log)
         self.assertEqual(log.count("ADD"), log.count("DELETE"))
 
-    def test_04_nothing_due_changes_nothing(self):
+    def test_05_nothing_due_changes_nothing(self):
         result = self.get(**self.entries())
         self.assertIn("Nothing is due", result.output)
         self.assertEqual(result.changed["getter"], 0)
         self.assertEqual(self.versions(), 1)
 
-    def test_05_keys_and_token_on_disk(self):
+    def test_06_keys_and_token_on_disk(self):
         self.assertEqual(stat.S_IMODE(os.stat(self.state).st_mode), 0o700)
         for key in self.state.rglob("privkey*.pem"):
             self.assertEqual(stat.S_IMODE(key.stat().st_mode) & 0o077, 0)
         holding = run("grep", "-rl", TOKEN, self.state, check=False).stdout
         self.assertEqual(holding, "")
 
-    def test_06_changed_entry_is_requested_again(self):
+    def test_07_changed_entry_is_requested_again(self):
         names = (NAME, "*.app.example.com")
         self.assertIn("the names changed", self.get(**self.entries(names)).output)
         self.assertIn("the key type changed", self.get(**self.entries(names, "rsa")).output)
         self.assertEqual(self.versions(), 3)
         self.assertEqual(self.get(**self.entries(names, "rsa")).changed["getter"], 0)
 
-    def test_07_site_installs_what_was_obtained(self):
+    def test_08_site_installs_what_was_obtained(self):
         self.get(playbook="site", **self.entries())
         self.play("check", **self.entries())
         self.assertEqual(sum(self.get(playbook="site", **self.entries()).changed.values()), 0)
 
-    def test_08_staging_is_not_installed_by_default(self):
+    def test_09_staging_is_not_installed_by_default(self):
         result = self.play("put", ok=False, **{**self.entries(), "cert_get_put_environment": "staging"})
         self.assertIn("Clients do not trust staging certificates", result.output)
 
