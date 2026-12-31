@@ -1,5 +1,5 @@
 ---
-# docs/technical-specification.md describes each setting.
+# docs/specifications/technical-specification.md describes each setting.
 
 # Where put picks up what certbot got: a host, and the directory that holds one
 # store per environment. The defaults are where get leaves it. Set them only when

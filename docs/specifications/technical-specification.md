@@ -1,7 +1,7 @@
 # Technical Specification
 
 **Status:** Proposed baseline  
-**Intended path:** `docs/technical-specification.md`  
+**Intended path:** `docs/specifications/technical-specification.md`  
 **Last updated:** 2026-12-28  
 **Audience:** Operators, contributors  
 **Scope:** Settings, behavior, secret handling, extension points and tests
@@ -22,7 +22,7 @@ The certificate list is `cert_get_put_certificates`. Set these next to it, for e
 | `cert_get_put_defer_failures` | `false` | For a playbook of your own: roles keep the failures of single certificates, and the tasks `finish` of the role `common` report them later |
 | `cert_get_put_environment` | `staging` | `staging` and `production` are Let's Encrypt's; `custom` is any other ACME server |
 | `cert_get_put_acme_server` | | ACME directory URL for `custom` |
-| `cert_get_put_state_dir` | `/var/lib/cert_get_put` | Where `get` leaves certificates and keys, on the get host: one store per environment. [Choose it on purpose](./usage.md#the-path-of-a-key). |
+| `cert_get_put_state_dir` | `/var/lib/cert_get_put` | Where `get` leaves certificates and keys, on the get host: one store per environment. [Choose it on purpose](../usage.md#the-path-of-a-key). |
 | `cert_get_put_get_become` | `true` | Use root on the source host. `false` runs Podman rootless, with a state directory the user owns. |
 
 The get host is the one host in the inventory group `cert_get`.
@@ -69,7 +69,7 @@ The get host is the one host in the inventory group `cert_get`.
 
 Both are compared with the exact time left, not with whole days.
 
-- A certificate is *in its window* when no more than `renew_before_days` are left. The [runbook](./runbook.md#choose-the-numbers) explains how to choose the numbers.
+- A certificate is *in its window* when no more than `renew_before_days` are left. The [runbook](../runbook.md#choose-the-numbers) explains how to choose the numbers.
 - The threshold **MUST** be lower than the window of every certificate from certbot. Otherwise every playbook stops before it does anything.
 - The window **MUST** be more than a day shorter than the certificate's lifetime; a daily run would otherwise renew it every time. Only an issued certificate shows its lifetime, so `get` and the timer check this on the certificate in the store, before and after a request. They never renew such a certificate, and fail after they finished the others. `cert_get_put_force` skips the check before the request, for a CA that now issues longer certificates.
 
@@ -88,7 +88,7 @@ Both are compared with the exact time left, not with whole days.
 
 A failed request never touches the certificate in the store or on a target. `get`, `put` and `check` each report at their end. `put_and_check` and `site` report at the very end, so that one problem keeps nothing else from being installed and checked.
 
-When `get` and `put` are separate jobs, the exit code of each is enough to alert on: see [which job tells you what](./usage.md#which-job-tells-you-what).
+When `get` and `put` are separate jobs, the exit code of each is enough to alert on: see [which job tells you what](../usage.md#which-job-tells-you-what).
 
 Certbot's reason for a failure cannot be judged reliably, so credentials that the DNS provider rejects count as a failed request, not as a wrong setting.
 
@@ -197,7 +197,7 @@ This covers the DNS provider's credentials and the key for external account bind
 | Synology NAS: `/var/lib/cert_get_put/synology/<id>/`, and DSM's own folder of certificates | `0600`, in a `0700` directory; as DSM sets it | Until replaced |
 | Target: `<backup dir>/<id>/previous/` | `0600`, in a `0700` directory | Until the next install |
 
-The [usage guide](./usage.md#the-path-of-a-key) shows which setting controls each place.
+The [usage guide](../usage.md#the-path-of-a-key) shows which setting controls each place.
 
 `put` does not need the ACME account key, but it is in the same directory on the get host. A copy made for `put` **SHOULD** leave out `accounts/`.
 

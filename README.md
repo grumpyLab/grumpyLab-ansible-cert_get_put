@@ -102,18 +102,18 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 
 ## Security notes
 
-- **The DNS provider's credentials** come from the environment or from protected files. They are never in a process argument or an image, and every value is removed from certbot's output. See [credentials](docs/technical-specification.md#credentials).
-- **Private keys** exist in a few known places, with known modes: see [where private keys exist](docs/technical-specification.md#where-private-keys-exist). The get host holds every key, so protect it like the services it serves.
+- **The DNS provider's credentials** come from the environment or from protected files. They are never in a process argument or an image, and every value is removed from certbot's output. See [credentials](docs/specifications/technical-specification.md#credentials).
+- **Private keys** exist in a few known places, with known modes: see [where private keys exist](docs/specifications/technical-specification.md#where-private-keys-exist). The get host holds every key, so protect it like the services it serves.
 - **Do not set** `ANSIBLE_KEEP_REMOTE_FILES` or `ANSIBLE_NO_LOG=false`: both leave keys behind.
 - **Pin a commit**, not a branch. The certbot image is pinned by digest.
 
 ## Documentation
 
 1. [Usage guide](docs/usage.md): the ways to run it, and how to choose
-2. [Architecture specification](docs/architecture-specification.md): goals, principles and boundaries
-3. [Technical specification](docs/technical-specification.md): settings, behavior, secrets and tests
-4. [Data specification](docs/data-specification.md): the certificate list
-5. [Repository structure](docs/repo-structure.md): where things go
+2. [Architecture specification](docs/specifications/architecture-specification.md): goals, principles and boundaries
+3. [Technical specification](docs/specifications/technical-specification.md): settings, behavior, secrets and tests
+4. [Data specification](docs/specifications/data-specification.md): the certificate list
+5. [Repository structure](docs/specifications/repository-structure-specification.md): where things go
 6. [Runbook](docs/runbook.md): get, put, renew, schedule, roll back
 7. [Decisions](docs/decisions/README.md) and [backlog](docs/backlog.md)
 

@@ -5,7 +5,7 @@
 The renewal timer also runs this file, inside the certbot container, so it needs
 nothing but the standard library and cryptography.
 
-The list format is defined in docs/data-specification.md. Error texts from this
+The list format is defined in docs/specifications/data-specification.md. Error texts from this
 file are shown to people, so they never include file contents or key material.
 """
 

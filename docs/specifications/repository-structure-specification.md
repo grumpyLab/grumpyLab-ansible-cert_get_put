@@ -1,7 +1,7 @@
 # Repository Structure
 
 **Status:** Active contributor guide  
-**Intended path:** `docs/repo-structure.md`  
+**Intended path:** `docs/specifications/repository-structure-specification.md`  
 **Last updated:** 2026-12-28  
 **Audience:** Contributors  
 **Scope:** What each path is for, and where a change belongs
@@ -25,12 +25,12 @@ The repository root is the root of the Ansible collection.
 | `tests/unit/` | Logic, without containers |
 | `tests/integration/` | Playbooks against local containers |
 | `tests/get_gitleaks.py` | The secret scan's program: its pinned version and checksums |
-| `docs/` | Specifications, runbook, decisions, backlog |
+| `docs/` | The specifications in `docs/specifications/`, each named `<name>-specification.md`; the runbook, the usage guide, the decision records and the backlog |
 
 ## Where does a change go?
 
 - **A new key in the list:** `plugin_utils/certificates.py`, the [data specification](./data-specification.md), and a unit test.
 - **A new setting:** the `defaults/main.yml` of its role, and the [settings table](./technical-specification.md#settings).
-- **A DNS provider:** a file in `examples/providers/`, and a line in the [usage guide](./usage.md#choose-a-dns-provider). Never code.
+- **A DNS provider:** a file in `examples/providers/`, and a line in the [usage guide](../usage.md#choose-a-dns-provider). Never code.
 - **A new source or install method:** the [extension points](./technical-specification.md#extension-points).
 - **Anything about one installation** (hosts, names, secrets): not here. It belongs to the repository that uses the collection.

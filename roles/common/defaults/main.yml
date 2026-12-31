@@ -1,7 +1,7 @@
 ---
-# Settings shared by every role. docs/technical-specification.md describes each one.
+# Settings shared by every role. docs/specifications/technical-specification.md describes each one.
 
-# The certificate list; format in docs/data-specification.md.
+# The certificate list; format in docs/specifications/data-specification.md.
 cert_get_put_certificates: []
 # Names of entries to handle in this run. Empty means all of them.
 cert_get_put_only: []
