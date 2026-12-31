@@ -20,7 +20,7 @@ The repository root is the root of the Ansible collection.
 | `plugins/filter/` | Filters that expose that logic to the roles |
 | `plugins/plugin_utils/credentials.py` | The files that hand credentials to certbot |
 | `plugins/module_utils/redaction.py` | Removal of credentials from output, on the get host and in the timer's container |
-| `plugins/modules/` | What runs on a host: `certbot_run`, `certificate_files`, `certificate_probe` and `synology_certificate` |
+| `plugins/modules/` | What runs on a host: `certbot_run`, `credentials_file`, `certificate_files`, `certificate_probe` and `synology_certificate` |
 | `examples/` | A complete inventory and list, settings for DNS providers, and systemd units for two scheduled jobs; used by the tests |
 | `tests/unit/` | Logic, without containers |
 | `tests/integration/` | Playbooks against local containers |

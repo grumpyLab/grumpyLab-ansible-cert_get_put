@@ -192,7 +192,7 @@ This covers the DNS provider's credentials and the key for external account bind
 | Get host: `<state>/<environment>/accounts/` (the ACME account key) | `0600` files in the same `0700` directory | Until removed |
 | Pickup host, if it is not the get host: `<pickup dir>/<environment>/` | Closed to other users | As long as the copy or mount exists |
 | Controller: memory | | During `put` |
-| Controller and target: Ansible's temporary files | `0600`, in `0700` directories | One task; with `pipelining = True` there are none |
+| Controller and target: Ansible's temporary files | `0600`, in `0700` directories | With `pipelining = True` there are none. Without it one task, and longer after a run that was killed |
 | Target: the path in the list | As listed; never open to every user | Until replaced |
 | Synology NAS: `/var/lib/cert_get_put/synology/<id>/`, and DSM's own folder of certificates | `0600`, in a `0700` directory; as DSM sets it | Until replaced |
 | Target: `<backup dir>/<id>/previous/` | `0600`, in a `0700` directory | Until the next install |
@@ -201,7 +201,7 @@ The [usage guide](./usage.md#the-path-of-a-key) shows which setting controls eac
 
 `put` does not need the ACME account key, but it is in the same directory on the get host. A copy made for `put` **SHOULD** leave out `accounts/`.
 
-Keys are never written to a file of their own on the controller. Turn on `pipelining` in `ansible.cfg`.
+Turn on `pipelining` in `ansible.cfg`. With it a key or the DNS credentials are in no temporary file, neither on the controller nor on the host. Without it Ansible writes each module with its arguments, these secrets among them, to a temporary file on both for a moment. A task that writes a secret **MUST NOT** use Ansible's `copy` or `template`, which make temporary files with `pipelining` too.
 
 ## Extension points
 

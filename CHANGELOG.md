@@ -21,6 +21,7 @@
 
 ### Fixed
 
+- **`get` writes the DNS credentials without a temporary file.** Until now Ansible put them into one on the controller and one on the get host, also with `pipelining`, and a run that was killed could leave them there. It holds with `pipelining`; without it Ansible still writes every module with its arguments to a temporary file on both.
 - **`get` has systemd read the timer's units again when an earlier run was cut off** after writing them. Until now the timer went on with the old ones, although the new files were in place.
 - **`get` leaves a masked timer or service as it is** and says so. Until now a run with new files stopped the timer then, or took the timer's mask away.
 - **`get` fails in every run while systemd can't load the service or the timer,** for example with a wrong `cert_get_put_timer_schedule`, and names the unit.
