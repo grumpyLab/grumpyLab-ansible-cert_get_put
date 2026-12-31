@@ -1,5 +1,5 @@
 ---
-# docs/technical-specification.md describes each setting.
+# docs/specifications/technical-specification.md describes each setting.
 
 # The DNS provider. There is no default: choose certbot's plugin, such as
 # dns-cloudflare or dns-rfc2136, and an image that holds it, pinned by digest.

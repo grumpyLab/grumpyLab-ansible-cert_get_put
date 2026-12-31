@@ -6,11 +6,11 @@
 **Audience:** Operators  
 **Scope:** Get, put, renew, schedule, check, roll back and remove certificates
 
-Commands assume an inventory with the certificate list, as in [`examples/`](../examples/). Settings are explained in the [technical specification](./technical-specification.md#settings). `-e '{"cert_get_put_only": ["www"]}'` limits any command to one certificate.
+Commands assume an inventory with the certificate list, as in [`examples/`](../examples/). Settings are explained in the [technical specification](./specifications/technical-specification.md#settings). `-e '{"cert_get_put_only": ["www"]}'` limits any command to one certificate.
 
 ## Add a certificate
 
-1. Add an entry to the list ([format](./data-specification.md)).
+1. Add an entry to the list ([format](./specifications/data-specification.md)).
 2. [Choose a DNS provider](./usage.md#choose-a-dns-provider), if certbot is the source and you have not yet. Supply its credentials; with the examples for Cloudflare and RFC 2136:
 
    ```bash
@@ -127,7 +127,7 @@ To turn it off, set `cert_get_put_timer_enabled: false`, run `systemctl disable 
 
 Do this when a get host is replaced, or when certificates that were requested on a workstation get a permanent home. The store moves as a whole, with the CA account, so nothing is requested again.
 
-For another path on the same host, with the runner `podman`, the steps are the same, without step 3's group: stop the timer, copy the store, set `cert_get_put_state_dir`, and `cert_get_put_timer_dir` if the timer's directory shall not follow, and run `get`. Never run it with the new path before the copy is complete: it would find no certificates there, and request all of them again. With the [local runner](./technical-specification.md#local-runner) a store can't change its path: certbot's own files hold it, and `get` refuses the moved store.
+For another path on the same host, with the runner `podman`, the steps are the same, without step 3's group: stop the timer, copy the store, set `cert_get_put_state_dir`, and `cert_get_put_timer_dir` if the timer's directory shall not follow, and run `get`. Never run it with the new path before the copy is complete: it would find no certificates there, and request all of them again. With the [local runner](./specifications/technical-specification.md#local-runner) a store can't change its path: certbot's own files hold it, and `get` refuses the moved store.
 
 1. Stop everything that runs `get` on the old host, the timer included.
 2. Copy the store. The links and modes must survive, and the files must belong to the user that runs Podman on the new host, here root:

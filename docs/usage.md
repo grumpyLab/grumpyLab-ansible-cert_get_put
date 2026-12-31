@@ -6,7 +6,7 @@
 **Audience:** New and current operators  
 **Scope:** The ways to use this collection, and how to choose between them
 
-This guide helps you decide. The commands are in the [runbook](./runbook.md), every setting is in the [technical specification](./technical-specification.md#settings), and the list format is in the [data specification](./data-specification.md).
+This guide helps you decide. The commands are in the [runbook](./runbook.md), every setting is in the [technical specification](./specifications/technical-specification.md#settings), and the list format is in the [data specification](./specifications/data-specification.md).
 
 ## What you can use it for
 
@@ -242,7 +242,7 @@ A rebuild that is repeated a few times in a week reaches the first limit quickly
 | On macOS, with a Podman machine; the store under the home directory, which the machine can see | Tested on Apple silicon. The timer needs Linux. |
 | In a container, with the workstation as the get host over SSH | Expected to work, because the get host is an ordinary Ansible host. Not tested. |
 | In a container, with the Podman client connected to the workstation's Podman (`CONTAINER_HOST`) | Not tested. Podman looks up mounted paths on its own side, so the store must be mounted in the calling container **at the same path** as on the workstation. |
-| In a container with certbot and its DNS plugin installed, and no Podman: `cert_get_put_runner: local`, with the container as the get host (`ansible_connection: local`) | Tested, with the pinned Cloudflare image as the container. No timer. A store made this way serves only this runner: [local runner](./technical-specification.md#local-runner). |
+| In a container with certbot and its DNS plugin installed, and no Podman: `cert_get_put_runner: local`, with the container as the get host (`ansible_connection: local`) | Tested, with the pinned Cloudflare image as the container. No timer. A store made this way serves only this runner: [local runner](./specifications/technical-specification.md#local-runner). |
 
 For a container, prefer SSH: the calling container then needs neither Podman nor the store.
 

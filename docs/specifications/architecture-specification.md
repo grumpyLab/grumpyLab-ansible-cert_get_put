@@ -1,7 +1,7 @@
 # Architecture Specification
 
 **Status:** Proposed baseline  
-**Intended path:** `docs/architecture-specification.md`  
+**Intended path:** `docs/specifications/architecture-specification.md`  
 **Last updated:** 2026-12-28  
 **Audience:** Operators, contributors  
 **Scope:** Goals, principles, components and trust boundaries
@@ -62,4 +62,4 @@ Get and Put meet only at the store, and **MUST** work as separate jobs: neither 
 
 ## Decisions
 
-The reasoning behind these choices is in the [decision records](./decisions/README.md).
+The reasoning behind these choices is in the [decision records](../decisions/README.md).
