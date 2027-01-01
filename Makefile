@@ -77,7 +77,7 @@ list-integration:
 	@cd tests/integration && ls -1 $(INTEGRATION)
 
 secret-scan: gitleaks
-	$(GITLEAKS) git --config .gitleaks.toml --redact=100 --no-banner .
+	$(PY) tests/secret_scan.py
 	$(GITLEAKS) git --staged --config .gitleaks.toml --redact=100 --no-banner .
 
 check-static: yaml-lint ansible-lint ansible-syntax test-unit secret-scan
