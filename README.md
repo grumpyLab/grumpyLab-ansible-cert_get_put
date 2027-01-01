@@ -6,7 +6,7 @@
 **Intended path:** `README.md`  
 **Last updated:** 2026-12-23  
 **Audience:** Operators, contributors  
-**Scope:** Overview, quick start, example and documentation index
+**Scope:** Overview, quick start, example, and documentation index
 
 Get certificates with certbot in a Podman container, and put them on hosts with Ansible. One list describes every certificate: its names, its key type, the hosts it goes to, the files there, and the service to reload.
 
@@ -110,8 +110,8 @@ The project is the Ansible collection `grumpylab.cert_get_put`. (Collection name
 ## Documentation
 
 1. [Usage guide](docs/usage.md): the ways to run it, and how to choose
-2. [Architecture specification](docs/specifications/architecture-specification.md): goals, principles and boundaries
-3. [Technical specification](docs/specifications/technical-specification.md): settings, behavior, secrets and tests
+2. [Architecture specification](docs/specifications/architecture-specification.md): goals, principles, and boundaries
+3. [Technical specification](docs/specifications/technical-specification.md): settings, behavior, secrets, and tests
 4. [Data specification](docs/specifications/data-specification.md): the certificate list
 5. [Repository structure](docs/specifications/repository-structure-specification.md): where things go
 6. [Runbook](docs/runbook.md): get, put, renew, schedule, roll back
