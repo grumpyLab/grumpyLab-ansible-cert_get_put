@@ -16,7 +16,7 @@ Validation runs on the controller, with the Python library that Ansible already 
 
 - **Interruption.** If a run stops between the copy and the handler, the next run sees unchanged files and never reloads the service. The pending state closes that gap.
 - **Several files.** A certificate and its key must change together. With separate tasks, a failure in between leaves a pair that does not match.
-- **Rollback.** Owner, group, mode and "did not exist" must be restored too, not only content.
+- **Rollback.** Owner, group, mode, and "did not exist" must be restored too, not only content.
 
 ## Consequences
 

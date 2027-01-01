@@ -6,7 +6,7 @@
 **Audience:** Maintainer, contributors  
 **Scope:** What is open after the first version
 
-The first version gets, installs, checks and rolls back certificates, and has run only against local containers. Items are in dependency order.
+The first version gets, installs, checks, and rolls back certificates, and has run only against local containers. Items are in dependency order.
 
 ## 1. Review
 
@@ -38,12 +38,12 @@ The first version gets, installs, checks and rolls back certificates, and has ru
 - [ ] Test more DNS providers, and one that takes environment variables only.
 - [ ] More than one `custom` ACME server in one state directory.
 - [ ] A setting for the root certificate of a private ACME server.
-- [ ] Update pinned images, actions and tools automatically.
+- [ ] Update pinned images, actions, and tools automatically.
 - [ ] Test on a distribution that enforces SELinux.
 
 ## Proxmox VE nodes
 
-**Result (2026-12-12):** the install method `file` already works for a node's web interface and API. No code has to change. `put`, a second run without changes, a renewal and a rollback passed in a container with the cluster file system of Proxmox VE 9 (`pmxcfs` of pve-cluster 9.1.18, in local mode). No node and no `pveproxy` took part.
+**Result (2026-12-12):** the install method `file` already works for a node's web interface and API. No code has to change. `put`, a second run without changes, a renewal, and a rollback passed in a container with the cluster file system of Proxmox VE 9 (`pmxcfs` of pve-cluster 9.1.18, in local mode). No node and no `pveproxy` took part.
 
 **Recommended target:**
 
@@ -57,10 +57,10 @@ targets:
     tls_check: {port: 8006}
 ```
 
-- **Owner, group and mode must be exactly these.** The file system [sets them by path](https://pve.proxmox.com/pve-docs/chapter-pmxcfs.html). It accepts a `chown` or `chmod` to the values that a file has anyway, and refuses any other. With the defaults of this collection `put` stops, and changes nothing.
+- **Owner, group, and mode must be exactly these.** The file system [sets them by path](https://pve.proxmox.com/pve-docs/chapter-pmxcfs.html). It accepts a `chown` or `chmod` to the values that a file has anyway, and refuses any other. With the defaults of this collection `put` stops, and changes nothing.
 - Replacing a file in one step works. Backups are outside `/etc/pve`, so they are not affected.
 - **The key reaches every node of the cluster,** because `/etc/pve` is replicated. Root and the group `www-data` can read it there. To keep it on one node, Proxmox VE can read it from another path: [`TLS_KEY_FILE`](https://pve.proxmox.com/pve-docs/pveproxy.8.html) in `/etc/default/pveproxy`. Not tested.
-- Never write `pve-ssl.pem`, `pve-ssl.key` or the files of the cluster's own CA. The nodes use them among themselves, and [the documentation forbids it](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_certificate_management).
+- Never write `pve-ssl.pem`, `pve-ssl.key`, or the files of the cluster's own CA. The nodes use them among themselves, and [the documentation forbids it](https://pve.proxmox.com/pve-docs/chapter-sysadmin.html#sysadmin_certificate_management).
 - Remove the node's own ACME domains, if it has any. Otherwise its daily job replaces the same files once their certificate is close to its end.
 - Without quorum `/etc/pve` is read-only, and `put` fails. The next run repeats it.
 
@@ -68,7 +68,7 @@ targets:
 
 **Open:**
 
-- [ ] Run `put`, `check` and `rollback` once on a real node, and confirm that a reload of `pveproxy` presents the new certificate and keeps open sessions.
+- [ ] Run `put`, `check`, and `rollback` once on a real node, and confirm that a reload of `pveproxy` presents the new certificate and keeps open sessions.
 - [ ] Add the target above to `examples/`, and the rules to the usage guide.
 - [ ] A lasting test: the cluster file system in a container. Its package exists for amd64 only, and the container needs FUSE.
 
