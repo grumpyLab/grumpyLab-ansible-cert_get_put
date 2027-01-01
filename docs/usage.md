@@ -26,7 +26,7 @@ This guide helps you decide. The commands are in the [runbook](./runbook.md), ev
 | Machine | Does | Needs | Holds |
 |---|---|---|---|
 | **Controller** | Runs Ansible | ansible-core 2.22 or later, and access to the other machines without a password prompt | Keys in memory during `put`; the DNS credentials, if they come from its environment |
-| **Get host** | Runs certbot in a container, or from its `PATH` with the local runner | Podman, Python 3, and internet access to the CA, the DNS provider and the image registry; with the local runner, certbot and its DNS plugin in place of Podman | **Every key** and the CA account key; the DNS credentials during a run, or permanently in a file |
+| **Get host** | Runs certbot in a container, or from its `PATH` with the local runner | Podman, Python 3, and internet access to the CA, the DNS provider, and the image registry; with the local runner, certbot and its DNS plugin in place of Podman | **Every key** and the CA account key; the DNS credentials during a run, or permanently in a file |
 | **Targets** | Run the services | Python 3 and systemd | Only their own certificates and keys |
 
 One machine can have several roles. The CA never connects to any of them: it checks a DNS record, so servers without internet access can have public certificates.
@@ -40,7 +40,7 @@ The get host is the most sensitive machine. Give it to as few people and service
 | 1. `get` leaves it | Get host: `<dir>/<environment>/live/<name>/privkey.pem` | `<dir>` is `cert_get_put_state_dir`; the host is the one in the inventory group `cert_get` |
 | 2. `put` picks it up | Pickup host: the same layout | `cert_get_put_pickup_host` and `cert_get_put_pickup_dir`; by default exactly where `get` leaves it |
 | 3. It passes through | Controller: memory | None |
-| 4. `put` installs it | Target: any path | `files[].path`, `owner`, `group` and `mode` in the list |
+| 4. `put` installs it | Target: any path | `files[].path`, `owner`, `group`, and `mode` in the list |
 | 5. `put` keeps the previous one | Target: `<backup>/<id>/previous/` | `cert_get_put_backup_dir` |
 
 Choose `cert_get_put_state_dir` on purpose. It must survive a rebuild of the container, belong in a backup that is as well protected as the keys, and be closed to other users. A store or a key that is open to every user is an error for `get` and for `put`.
@@ -53,7 +53,7 @@ Leave the pickup settings alone unless the store was copied or is mounted elsewh
 
 The CA asks for a record in your DNS zone as proof. Certbot creates it through a plugin for your provider. Nothing in this collection depends on a certain one, and there is no default: without a choice, `get` stops.
 
-Only `get` needs a provider. `put`, `check` and `rollback` know nothing about it.
+Only `get` needs a provider. `put`, `check`, and `rollback` know nothing about it.
 
 | Provider | Settings | Status |
 |---|---|---|
@@ -108,7 +108,7 @@ If the server's own TLS certificate comes from a private CA, add that root to th
 | 1 | `get` | By day, while people are there to repair it | None | Yes |
 | 2 | `put_and_check` | By night, or in a maintenance window | Reloads or restarts those with a new certificate | No |
 
-Use any job scheduler that reports a non-zero exit code, such as Rundeck, cron or systemd. [`examples/systemd/`](../examples/systemd/) has a service and a timer for each job.
+Use any job scheduler that reports a non-zero exit code, such as Rundeck, cron, or systemd. [`examples/systemd/`](../examples/systemd/) has a service and a timer for each job.
 
 ```bash
 ansible-playbook -i inventory.yml grumpylab.cert_get_put.get
@@ -184,7 +184,7 @@ Every playbook can be run by hand at any time, also next to a schedule: when not
 
 For a program that builds or repairs machines, for example on bare metal, before a scheduler or anything else exists. It calls the same playbooks on a workstation.
 
-The workstation needs ansible-core, Podman, internet access and the DNS credentials. Run Podman without root:
+The workstation needs ansible-core, Podman, internet access, and the DNS credentials. Run Podman without root:
 
 ```yaml
 cert_get_put_environment: production
@@ -266,7 +266,7 @@ Run `get` on a schedule. `check` looks only at targets, so `get` is the only job
 
 ## Only put
 
-Use the source `files` for a certificate that something else supplies: an internal CA, or one that you bought. No get host, no DNS provider and no Podman are needed.
+Use the source `files` for a certificate that something else supplies: an internal CA, or one that you bought. No get host, no DNS provider, and no Podman are needed.
 
 ```yaml
 cert_get_put_certificates:
@@ -286,7 +286,7 @@ cert_get_put_certificates:
           - {name: haproxy, action: reload}
 ```
 
-Validation, rollback and `check` are the same. Renewal is up to the supplier, so `check` is what warns you: schedule `put_and_check`. Both sources can be mixed in one list.
+Validation, rollback, and `check` are the same. Renewal is up to the supplier, so `check` is what warns you: schedule `put_and_check`. Both sources can be mixed in one list.
 
 ## A Synology NAS
 

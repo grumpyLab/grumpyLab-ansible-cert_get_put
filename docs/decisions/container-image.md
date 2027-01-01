@@ -13,7 +13,7 @@ The user names the image, pinned by its multi-architecture digest. The examples 
 ## Why
 
 - An official image already holds certbot and one DNS plugin, built and tested together by the certbot project.
-- An image of our own would need a registry, a build pipeline and security updates, and would add nothing.
+- An image of our own would need a registry, a build pipeline, and security updates, and would add nothing.
 - A digest cannot change underneath a run. The same digest covers amd64 and arm64.
 
 ## Consequences

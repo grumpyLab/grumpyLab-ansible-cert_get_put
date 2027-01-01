@@ -4,7 +4,7 @@
 **Intended path:** `docs/runbook.md`  
 **Last updated:** 2026-12-28  
 **Audience:** Operators  
-**Scope:** Get, put, renew, schedule, check, roll back and remove certificates
+**Scope:** Get, put, renew, schedule, check, roll back, and remove certificates
 
 Commands assume an inventory with the certificate list, as in [`examples/`](../examples/). Settings are explained in the [technical specification](./specifications/technical-specification.md#settings). `-e '{"cert_get_put_only": ["www"]}'` limits any command to one certificate.
 
@@ -50,7 +50,7 @@ The first renews what is due and touches no service. The second installs what ch
 
 Any scheduler will do, if it can [alert on a non-zero exit code](./usage.md#turn-a-failed-run-into-an-alert). For systemd, [`examples/systemd/`](../examples/systemd/) has a service and a timer for each job:
 
-1. Copy the four files to `/etc/systemd/system/`, and adjust the user, the paths, the times and `OnFailure=`.
+1. Copy the four files to `/etc/systemd/system/`, and adjust the user, the paths, the times, and `OnFailure=`.
 2. Supply the credentials to the first job without a prompt: either a [credentials file on the get host](#let-the-get-host-renew-on-its-own) (step 1 there, and `cert_get_put_dns_credentials_file`), or an `EnvironmentFile=` that only root can read.
 3. Try both, then turn them on:
 
@@ -121,7 +121,7 @@ This optional timer on the get host **only fetches**. It puts renewed certificat
 
 It follows the same window and threshold as `get`. The service fails only at the threshold, so watch for a failed `cert-get-put.service`.
 
-To turn it off, set `cert_get_put_timer_enabled: false`, run `systemctl disable --now cert-get-put.timer`, and remove `/etc/containers/systemd/cert-get-put.container`, `/etc/systemd/system/cert-get-put.timer` and `<state>/timer/`.
+To turn it off, set `cert_get_put_timer_enabled: false`, run `systemctl disable --now cert-get-put.timer`, and remove `/etc/containers/systemd/cert-get-put.container`, `/etc/systemd/system/cert-get-put.timer`, and `<state>/timer/`.
 
 ## Move the store to another get host
 
