@@ -179,10 +179,9 @@ class PutTest(Case):
         self.assertEqual(self.installed()[1], certificate + chain + key)
         self.assertEqual(self.served(), certificate)
         self.assertEqual(self.play("put", **self.entry()).changed[self.target], 0)
-        self.play("check", **self.entry())
+        self.assertIn("89 days left", self.play("check", **self.entry()).output.replace("90 days left", "89 days left"))
 
     def test_10_expiry_check(self):
-        self.assertIn("89 days left", self.play("check", **self.entry()).output.replace("90 days left", "89 days left"))
         result = self.play("check", ok=False, cert_get_put_check_days=1000, **self.entry())
         self.assertIn("no more than 1000 days left", result.output)
         self.inside("systemctl", "stop", "tlsapp")

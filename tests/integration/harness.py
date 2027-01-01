@@ -150,7 +150,8 @@ class AcmeCase(Case):
     def setUpClass(cls):
         super().setUpClass()
         cls.authority = Authority()
-        cls.start_target()
+        if cls.target:
+            cls.start_target()
         remove(ACME, DNS)
         podman("network", "rm", "--force", NETWORK)
         cls.addClassCleanup(clean_up, "network", "rm", "--force", NETWORK)
@@ -335,6 +336,8 @@ class TimerCase(Case):
 
 class TimerUnitsCase(TimerCase):
     """The same, with the credentials there, and with questions to systemd about the units."""
+
+    pipelining = True
 
     @classmethod
     def setUpClass(cls):

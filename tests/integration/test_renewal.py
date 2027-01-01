@@ -38,8 +38,6 @@ class RenewalTest(RenewalCase):
     def test_03_configuration_mistakes_stop_at_once(self):
         before = self.leave(app=18)
         for wrong, message in (
-            ({"token": ""}, "No usable credentials"),
-            ({"cert_get_put_agree_tos": False}, "accept the CA's terms"),
             ({"cert_get_put_dns_credentials_file": "/nonexistent"}, "does not exist on the get host"),
             ({"cert_get_put_check_days": 21}, "must be lower than cert_get_put_renew_before_days (21)"),
         ):

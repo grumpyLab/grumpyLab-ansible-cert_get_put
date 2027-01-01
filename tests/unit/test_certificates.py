@@ -66,7 +66,7 @@ class ListTest(unittest.TestCase):
     def test_documents_name_real_playbooks_and_valid_lists(self):
         playbooks = {path.stem for path in (ROOT / "playbooks").glob("*.yml")}
         checked = 0
-        for path in [ROOT / "README.md", *(ROOT / "docs").glob("*.md"), *(ROOT / "examples/systemd").iterdir()]:
+        for path in [ROOT / "README.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "examples/systemd").iterdir()]:
             text = path.read_text()
             for name in re.findall(r"(?:ansible-playbook|import_playbook:)[^\n`|]*? ?grumpylab\.cert_get_put\.(\w+)", text):
                 self.assertIn(name, playbooks, path)

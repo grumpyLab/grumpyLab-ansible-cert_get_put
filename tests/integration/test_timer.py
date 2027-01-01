@@ -62,7 +62,7 @@ class TimerTest(TimerCase):
     def test_07_a_timer_directory_of_its_own(self):
         """The default lies in the state directory; another path is the timer's alone."""
         self.inside("ln", "-s", "/var/lib/cert_get_put/staging", "/srv/link")
-        for wrong in ("config/timer", "/var/lib/cert_get_put", "/var/lib", "/var/lib/cert_get_put/production/timer", "/var/lib/cert_get_put/staging/timer", "/srv/link/timer", "/srv/../var/lib"):
+        for wrong in ("/var/lib", "/var/lib/cert_get_put/production/timer", "/srv/link/timer"):  # every kind is in the unit tests of the paths
             self.assertIn("must be a directory of its own", self.play("get", ok=False, cert_get_put_timer_dir=wrong).output)
         self.assertEqual(self.inside("stat", "-c", "%a", "/var/lib").stdout.strip(), "755")
         options = {"cert_get_put_state_dir": "/srv/job/secrets/store", "cert_get_put_timer_dir": "/srv/job/config/timer"}

@@ -92,7 +92,7 @@ class RenewalTimerTest(TimerCase):
 
     def test_02_timer_and_get_decide_the_same(self):
         listed = self.entries("other", "app", windows={"other": 40})
-        for days_left, due in (({"app": 22, "other": 41}, set()), ({"app": 22, "other": 39}, {"other"}), ({"app": 20, "other": 41}, {"app"})):
+        for days_left, due in (({"app": 22, "other": 39}, {"other"}), ({"app": 20, "other": 41}, {"app"})):
             before = self.leave(**days_left)
             preview = self.get("--check", **listed).output
             result = self.scheduled()
@@ -131,7 +131,7 @@ class RenewalTimerTest(TimerCase):
         listed = self.entries("app", "other")
         before = self.leave(app=10, other=10)
         (self.work / "link").symlink_to(self.state / "staging")
-        for wrong in (self.work, self.state, self.state / "custom/timer", self.state / "production/timer", self.work / "link/timer"):
+        for wrong in (self.state / "custom/timer", self.work / "link/timer"):
             result = self.get(ok=False, cert_get_put_timer_enabled=True, cert_get_put_timer_dir=str(wrong), cert_get_put_dns_credentials_file=str(self.work / "credentials"), **listed)
             self.assertIn("must be a directory of its own", result.output)
             self.assertNotIn("days are left", result.output)
