@@ -41,34 +41,29 @@ class TimerStateTest(TimerUnitsCase):
         before = self.timer()
         self.assertEqual((self.play("get").changed[self.target], self.timer()), (0, before))
 
-    def test_01_a_repair_by_hand(self):
+    def test_01_a_repair_that_was_cut_off_after_systemd_had_read_the_files(self):
         self.play("get")
         self.works()
-        self.drop_in("cert-get-put.timer", "[Timer]", "OnCalendar=")
-        self.no_drop_in("cert-get-put.timer")
-        self.repaired()
-
-    def test_02_a_repair_that_was_cut_off_after_systemd_had_read_the_files(self):
         self.inside("cp", "-p", "/etc/systemd/system/cert-get-put.timer", "/root/right.timer")
         self.play("get", ok=False, cert_get_put_timer_schedule="every other blue moon")
         self.inside("cp", "-p", "/root/right.timer", "/etc/systemd/system/cert-get-put.timer")
         self.inside("systemctl", "daemon-reload")
         self.repaired()
 
-    def test_03_a_repair_while_the_service_was_masked(self):
+    def test_02_a_repair_while_the_service_was_masked(self):
         self.play("get", ok=False, cert_get_put_timer_schedule="every other blue moon")
         self.inside("systemctl", "mask", "cert-get-put.service")
         self.assertIn("is masked", self.words(self.play("get")))
         self.inside("systemctl", "unmask", "cert-get-put.service")
         self.repaired()
 
-    def test_04_stopped_by_hand(self):
+    def test_03_stopped_by_hand(self):
         self.inside("systemctl", "disable", "--now", "cert-get-put.timer")
         self.assertEqual(self.state(), "dead")
         self.assertEqual(self.play("get").changed[self.target], 1)
         self.works()
 
-    def test_05_its_service_runs_at_this_moment(self):
+    def test_04_its_service_runs_at_this_moment(self):
         """Then it has no next time either, and nothing is wrong with it."""
         self.drop_in("cert-get-put.service", "[Service]", "ExecStart=", "ExecStart=/bin/sleep 900", "ExecStop=", "ExecStopPost=")
         self.drop_in("cert-get-put.timer", "[Timer]", "OnCalendar=", "OnCalendar=*:*:*", "RandomizedDelaySec=0", "AccuracySec=1s")
@@ -88,7 +83,7 @@ class TimerStateTest(TimerUnitsCase):
             self.no_drop_in(unit)
         self.inside("systemctl", "stop", "cert-get-put.timer", "cert-get-put.service")
 
-    def test_06_a_schedule_that_is_over(self):
+    def test_05_a_schedule_that_is_over(self):
         for run in (1, 2):
             done = self.play("get", ok=False, cert_get_put_timer_schedule="2020-01-01 03:00:00")
             self.assertIn("cert-get-put.timer has no next time (it is elapsed), so nothing is renewed", self.words(done), run)

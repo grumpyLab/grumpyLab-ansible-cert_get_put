@@ -38,7 +38,6 @@ class ProviderTest(AcmeCase):
     """The tests run in order; each one starts from the state the previous one left."""
 
     name = "provider"
-    target = "cert-get-put-test-provider"
 
     @classmethod
     def start_provider(cls):
