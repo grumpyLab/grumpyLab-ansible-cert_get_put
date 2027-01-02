@@ -162,7 +162,13 @@ The next `put` installs the newest certificate again, so fix the cause first, or
    ansible-playbook -i inventory.yml grumpylab.cert_get_put.site -e cert_get_put_force=true -e '{"cert_get_put_only": ["www"]}'
    ```
 
-2. Revoke the old one with certbot, from the older `cert<N>.pem` in `<state>/<environment>/archive/www/`.
+2. Revoke the old one with certbot, from the older `cert<N>.pem` in `<state>/<environment>/archive/www/`, with the `privkey<N>.pem` beside it:
+
+   ```bash
+   certbot revoke --no-delete-after-revoke --reason keycompromise --cert-path .../cert<N>.pem --key-path .../privkey<N>.pem
+   ```
+
+   **Always with `--no-delete-after-revoke`.** Without it certbot can delete everything that the store has under this name, the new certificate and its key too. With `--non-interactive` it does so without a question.
 3. If the DNS credentials may be exposed too, replace them at the provider.
 
 Each forced run counts against the CA's rate limits.
