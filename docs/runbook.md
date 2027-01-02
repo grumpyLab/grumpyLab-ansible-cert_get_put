@@ -169,6 +169,8 @@ The next `put` installs the newest certificate again, so fix the cause first, or
    ```
 
    **Always with `--no-delete-after-revoke`.** Without it certbot can delete everything that the store has under this name, the new certificate and its key too. With `--non-interactive` it does so without a question.
+
+   **For a certificate that isn't from Let's Encrypt's production,** add `--server` with the address that it came from: `https://acme-staging-v02.api.letsencrypt.org/directory` for `staging`, and your `cert_get_put_acme_server` for `custom`. Without it certbot asks production, which doesn't know that certificate.
 3. If the DNS credentials may be exposed too, replace them at the provider.
 
 Each forced run counts against the CA's rate limits.
